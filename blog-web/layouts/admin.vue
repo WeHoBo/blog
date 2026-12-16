@@ -31,11 +31,13 @@
            推出可视区，用户根本不知道还有这一项 —— 宁可多占一行也不能让入口消失。
            断点用 lg 而不是 md：768–1023px 这一段放侧栏的话，
            正文只剩 792px，宽表格（920px）会被压出横向滚动条。 -->
-      <nav class="lg:hidden container mx-auto px-4 pb-2 max-w-7xl flex flex-wrap items-center gap-0.5">
+      <nav ref="mobNavEl" class="lg:hidden relative container mx-auto px-4 pb-2 max-w-7xl flex flex-wrap items-center gap-0.5">
+        <span ref="mobPillEl" class="nav-pill" :class="{ 'is-ready': mobPillBox.ready }"
+          :style="{ transform: `translate(${mobPillBox.x}px, ${mobPillBox.y}px)`, width: `${mobPillBox.w}px`, height: `${mobPillBox.h}px` }" aria-hidden="true"></span>
         <NuxtLink v-for="m in menus" :key="m.to" :to="m.to"
-          class="px-2.5 py-1.5 rounded-full text-sm whitespace-nowrap transition"
+          class="relative z-10 px-2.5 py-1.5 rounded-full text-sm whitespace-nowrap transition-colors"
           :class="isActive(m.to)
-            ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 font-medium'
+            ? 'text-white font-medium'
             : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'">{{ m.label }}</NuxtLink>
       </nav>
     </header>
@@ -54,15 +56,18 @@
              sticky 的 top 与顶栏 56px + 16px 间距对齐，滚到底也还在；
              自身限高可滚动：条目再多也够得着。 -->
         <aside class="admin-rail hidden lg:block w-44 shrink-0 sticky top-[4.5rem]">
-          <nav class="rounded-xl bg-white/70 dark:bg-white/5 backdrop-blur border border-gray-200 dark:border-gray-700 p-1.5 max-h-[calc(100vh-5.5rem)] overflow-y-auto">
+          <nav ref="railNavEl" class="relative rounded-xl bg-white/70 dark:bg-white/5 backdrop-blur border border-gray-200 dark:border-gray-700 p-1.5 max-h-[calc(100vh-5.5rem)] overflow-y-auto">
+            <!-- 当前项的滑动玻璃胶囊（跟随 [aria-current="page"] 竖着滑，沿移动方向拉长回弹） -->
+            <span ref="railPillEl" class="nav-pill" :class="{ 'is-ready': railPillBox.ready }"
+              :style="{ transform: `translate(${railPillBox.x}px, ${railPillBox.y}px)`, width: `${railPillBox.w}px`, height: `${railPillBox.h}px` }" aria-hidden="true"></span>
             <NuxtLink v-if="rail" to="/" class="edition-wordmark"><img src="/logo.svg" alt="" width="34" height="34" /><strong>{{ siteConfig?.siteName || '博观' }}</strong></NuxtLink>
             <template v-for="(g, gi) in menuGroups" :key="g.label">
               <p class="px-2.5 pb-1.5 text-[11px] tracking-wider text-gray-400 dark:text-gray-500 select-none"
                  :class="gi === 0 ? 'pt-1.5' : 'pt-3 mt-2 border-t border-gray-200/80 dark:border-gray-700'">{{ g.label }}</p>
               <NuxtLink v-for="m in g.items" :key="m.to" :to="m.to"
-                class="block px-2.5 py-1.5 rounded-lg text-sm transition" :aria-current="isActive(m.to) ? 'page' : undefined"
+                class="relative z-10 block px-2.5 py-1.5 rounded-lg text-sm transition-colors" :aria-current="isActive(m.to) ? 'page' : undefined"
                 :class="isActive(m.to)
-                  ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 font-medium'
+                  ? 'text-white font-medium'
                   : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'">{{ m.label }}</NuxtLink>
             </template>
           </nav>
@@ -144,6 +149,17 @@ const menuGroups = computed(() =>
     items: menus.value.filter(m => m.group === label)
   })).filter(g => g.items.length > 0)
 )
+
+// ⚠️ 必须放在 menus / menuGroups 之后：useSlidingPill 里的 watch(deps) 会在 setup 时
+// 立即跑一次 getter 收集依赖，引用了还没初始化的 menus 会抛 ReferenceError（SSR 直接 500）。
+// 后台两套菜单（lg+ 侧栏 / lg- 顶栏横排）各挂一个滑动玻璃胶囊：跟着当前项滑，位移方向拉长回弹
+const railNavEl = ref<HTMLElement | null>(null)
+const railPillEl = ref<HTMLElement | null>(null)
+const { box: railPillBox } = useSlidingPill(railNavEl, railPillEl, () => [route.fullPath, menus.value.length])
+
+const mobNavEl = ref<HTMLElement | null>(null)
+const mobPillEl = ref<HTMLElement | null>(null)
+const { box: mobPillBox } = useSlidingPill(mobNavEl, mobPillEl, () => [route.fullPath, menus.value.length])
 
 /**
  * 高亮判定：只看**最长**的那条匹配。

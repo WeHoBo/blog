@@ -28,6 +28,10 @@ html {
 
 .dark {
   --page-bg: hsl(28 10% 8%);
+  /* 深色层次（2026-12-15）：三档表面靠明度差区分，不靠投影（近黑底上投影几乎不可见）
+     L0 页面 = --page-bg(8%) / L1 卡片 = --surface-2(12%) / L2 浮层 = 暖灰 800(15%) */
+  --surface-2: hsl(28 10% 12%);
+  --edge-1: rgb(255 255 255 / .07);
   /* 暗色下把强调色单独提一档明度：
      40% 的陶土压在近黑卡片上对比只有 ~2.7:1，数字和链接会「发闷」。
      提到 52% 后约 4.2:1，饱和度仍是 26% —— 不会变回荧光色，只是清楚一些。
@@ -62,15 +66,21 @@ html[data-skin='sky']:not(.dark) { --page-bg: hsl(205 36% 96%); }
   -webkit-backdrop-filter: blur(14px) saturate(115%);
   backdrop-filter: blur(14px) saturate(115%);
 }
-/* 内容卡（文章卡、右栏面板）比容器更实一点：要读标题，不能让背景把字搅乱 */
+/* 内容卡（文章卡、右栏面板）比容器更实一点：要读标题，不能让背景把字搅乱。
+   边框用 7% 墨色细线（透明描边）：纯白边在白卡上等于没有边，
+   一条半透明墨线才能把卡片从纸面上「立」起来，又不抢内容。 */
 .glass-solid {
   background-color: rgba(255, 255, 255, .92);
-  border-color: rgba(255, 255, 255, .85);
+  border-color: rgba(20, 16, 12, .07);
 }
-.dark .glass,
-.dark .glass-solid {
+/* 深色：毛玻璃容器保持半透明，内容卡改成实色 surface-2，与页面(8%)拉开一档 */
+.dark .glass {
   background-color: rgba(31, 29, 26, .66);
-  border-color: rgba(255, 255, 255, .08);
+  border-color: var(--edge-1);
+}
+.dark .glass-solid {
+  background-color: var(--surface-2);
+  border-color: var(--edge-1);
 }
 
 /* 精品卡的主题色描边。
@@ -89,6 +99,40 @@ html[data-skin='mint'] .article-card,
 html[data-skin='sky'] .article-card {
   border-radius: 1.5rem;
 }
+
+/* 嵌套圆角（2026-12-15）：封面图四周内缩 4px，内圆角 = 卡片圆角 − 4px。
+   内缩后若还用原来的大圆角，弧线会和外框不同心，看着像「贴歪的圆角矩形」；
+   减掉 4px 才是教科书里的同心圆角。mint / sky 的卡片是 1.5rem，内层跟着算。 */
+.article-card { --card-radius: .75rem; }
+html[data-skin='mint'] .article-card,
+html[data-skin='sky'] .article-card { --card-radius: 1.5rem; }
+.article-card__cover {
+  position: relative;
+  margin: 4px 4px 0;
+  border-radius: calc(var(--card-radius) - 4px);
+}
+/* 正片叠底（2026-12-15）：封面图压一层 20% 的暖纸色做 multiply，
+   颜色与卡片底「相乘」，像油墨印在纸上；悬停时这层淡出、露出原图。
+   深色模式整层关掉：乘上深底只会把图片压成一团黑。 */
+.article-card__cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: hsl(38 30% 94% / .2);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+.article-card:hover .article-card__cover::after { opacity: 0; }
+.dark .article-card__cover::after { display: none; }
+
+/* 图标线宽（2026-12-15）：1.6 的细线图标缩到 12/14px 会「发虚」，
+   按显示尺寸补一档让视觉重量一致（16px 以上保持 1.6）。悬停时再粗 0.3。 */
+svg[fill='none'][stroke-width='1.6'].w-3 { stroke-width: 2; }
+svg[fill='none'][stroke-width='1.6'].w-3\.5 { stroke-width: 1.8; }
+a:hover > svg[fill='none'][stroke-width='1.6']:not(.w-3):not(.w-3\.5),
+button:hover > svg[fill='none'][stroke-width='1.6']:not(.w-3):not(.w-3\.5) { stroke-width: 1.9; }
 
 /* 风格渐变和站点主图使用相同的定位、滚动和隐藏规则。 */
 .skin-wp-image { background-image: var(--skin-gradient); }
@@ -981,4 +1025,50 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
   .img-lightbox-prev { left: 6px; }
   .img-lightbox-next { right: 6px; }
   .img-lightbox-caption { bottom: 88px; font-size: 12px; }
+}
+
+/* 滚动渐显（2026-12-15）：元素滚入视口时上浮 10px 淡入（配合 plugins/reveal.ts）。
+   用独立的 translate 属性而不是 transform —— 卡片 hover 用的是 transform，
+   两者互不覆盖（animation-fill 不会把 hover 的位移锁死）。 */
+.is-reveal-pending { opacity: 0; translate: 0 10px; }
+.is-reveal-in { animation: reveal-in .5s cubic-bezier(.22, .61, .36, 1) both; }
+@keyframes reveal-in {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-reveal-pending { opacity: 1; translate: none; }
+  .is-reveal-in { animation: none; }
+}
+
+/* 导航当前项的滑动玻璃胶囊（2026-12-15）：主页顶栏、后台侧栏 / 移动端菜单共用。
+   位置与宽高由 useSlidingPill 绑定（inline style）。双背景做「一圈细高光」：
+   padding-box 一层是半透明墨色玻璃体，border-box 那层只从 1px 透明边框透出来。 */
+.nav-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(180deg, rgba(72, 64, 55, .72), rgba(32, 28, 24, .82)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .18)) border-box;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 6px 16px -8px rgba(32, 24, 16, .45);
+  transition: opacity .2s ease, width .42s cubic-bezier(.22, 1.1, .36, 1), height .42s cubic-bezier(.22, 1.1, .36, 1);
+  will-change: transform;
+}
+.nav-pill.is-ready { opacity: 1; }
+.dark .nav-pill {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .06)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .10)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 6px 18px -8px rgba(0, 0, 0, .6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-pill { transition: opacity .2s ease; }
 }

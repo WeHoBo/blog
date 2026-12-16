@@ -1,5 +1,5 @@
 <template>
-  <NuxtLink :to="articlePath(article)"
+  <NuxtLink :to="articlePath(article)" v-reveal
     class="article-card glass-solid relative block rounded-xl border transition-all duration-200 overflow-hidden group hover:-translate-y-0.5 hover:shadow-md"
     :class="[layout === 'grid' ? 'flex flex-col h-full' : '',
              article.isFeatured
@@ -16,7 +16,7 @@
       <!-- 封面比例由 ratio 决定：默认 16:9；首页右栏「全部文章」用 2:1（更扁，窄栏里不显笨重） -->
       <!-- 有封面才占图区。没封面时整块不渲染 —— 一个文件夹图标既不是内容也不是装饰，
            只是把标题往下推了上百像素，读者得滚动才看到真正想读的那行字。 -->
-      <div v-if="article.cover" class="overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0" :class="coverAspect">
+      <div v-if="article.cover" class="article-card__cover overflow-hidden bg-gray-100 dark:bg-gray-700 flex-shrink-0" :class="coverAspect">
         <img :src="ossImage(article.cover, { w: IMG_W.card })" :alt="article.title" loading="lazy" decoding="async"
           class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500" />
       </div>
@@ -27,7 +27,8 @@
         <h2 class="text-lg font-bold text-gray-900 dark:text-gray-100 line-clamp-2 title-hover transition-colors leading-snug">
           <span v-if="article.isFeatured" class="inline-block text-[10px] bg-primary-600/10 text-primary-700 dark:bg-primary-400/15 dark:text-primary-300 border border-primary-300/60 dark:border-primary-500/40 px-1.5 py-0.5 rounded mr-1.5 align-middle font-medium">精品</span><span v-if="article.isTop" class="inline-block text-[10px] bg-primary-600 text-white px-1.5 py-0.5 rounded mr-1.5 align-middle font-medium">置顶</span><span v-html="hlTitle"></span>
         </h2>
-        <p v-if="article.summary" class="mt-1.5 text-sm text-gray-500 dark:text-gray-400 line-clamp-1 leading-relaxed" v-html="hlSummary"></p>
+        <p v-if="hasSnippet" class="mt-1.5 text-sm text-gray-500 dark:text-gray-400 line-clamp-1 leading-relaxed" v-html="hlSnippet"></p>
+        <p v-else-if="article.summary" class="mt-1.5 text-sm text-gray-500 dark:text-gray-400 line-clamp-1 leading-relaxed" v-html="hlSummary"></p>
         <div class="mt-3 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 mt-auto pt-3">
           <span>{{ shownDate }}</span>
           <ReadingTime :word-count="article.wordCount || 0" />
@@ -64,7 +65,8 @@
 
           <!-- 摘要：设计稿要求最多两行。没摘要就整段不渲染 ——
                补一句「暂无摘要」只会让人以为文章没写完。 -->
-          <p v-if="article.summary" class="mt-2 text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed" v-html="hlSummary"></p>
+          <p v-if="hasSnippet" class="mt-2 text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed" v-html="hlSnippet"></p>
+          <p v-else-if="article.summary" class="mt-2 text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed" v-html="hlSummary"></p>
 
           <!-- 底行：左边时长 + 字数，右边「阅读全文」。
                用 mt-auto 顶到底部，有没有摘要的卡片底部信息都对齐，扫一列不会参差。 -->
@@ -105,7 +107,7 @@ import { ossImage, IMG_W } from '~/utils/image'
 import { highlightKeyword } from '~/utils/highlight'
 
 const props = withDefaults(defineProps<{
-  article: { id: number; title: string; slug?: string; summary: string; cover: string; isTop: number; isFeatured?: number; viewCount: number; commentCount: number; createTime: string; publishAt?: string; wordCount?: number; categoryName?: string; tags?: { id: number; name: string }[]; author?: { nickname: string; avatar: string } }
+  article: { id: number; title: string; slug?: string; summary: string; snippet?: string; cover: string; isTop: number; isFeatured?: number; viewCount: number; commentCount: number; createTime: string; publishAt?: string; wordCount?: number; categoryName?: string; tags?: { id: number; name: string }[]; author?: { nickname: string; avatar: string } }
   layout?: 'list' | 'grid'
   /** 封面比例（只对 grid 生效）：默认 16:9；首页右栏用 2:1 */
   ratio?: '16:9' | '2:1'
@@ -133,5 +135,13 @@ const shownDate = computed(() => {
 /** 标题走的是 v-html，所以必须无条件过一遍 escape —— 高亮与否都安全 */
 const hlTitle = computed(() => highlightKeyword(props.article.title, props.keyword))
 const hlSummary = computed(() => highlightKeyword(props.article.summary, props.keyword))
+
+/**
+ * 正文命中片段（后端只在「全文索引就绪 + 关键词命中正文」时带回来）。
+ * 它优先于摘要展示：搜索覆盖正文之后，卡片摘要可能与关键词毫无关系，读者不知道为何命中；
+ * 片段由后端截取并清洗，这里仍走 highlightKeyword —— 先转义再加 <mark>，可以安全 v-html。
+ */
+const hasSnippet = computed(() => !!(props.article.snippet && String(props.article.snippet).trim()))
+const hlSnippet = computed(() => highlightKeyword(props.article.snippet || '', props.keyword))
 
 </script>

@@ -124,12 +124,13 @@
 
         <!-- Tags -->
         <div v-if="tags.length > 0" class="px-6 sm:px-10 pb-6">
-          <div class="flex flex-wrap gap-2">
+          <!-- 标签多时横滑（配两端渐隐），不换行把正文往下顶 -->
+          <HScroll gap="0.5rem">
             <NuxtLink v-for="t in tags" :key="t.id" :to="taxonomyPath('/tag', t)"
               class="px-3 py-1 rounded-full text-xs bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 hover:bg-primary-100 dark:hover:bg-primary-800/30 transition">
               # {{ t.name }}
             </NuxtLink>
-          </div>
+          </HScroll>
         </div>
 
         <!-- 系列下一篇：文末最后一块。通用「上下篇」是按全站时间线排的，

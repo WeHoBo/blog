@@ -17,8 +17,21 @@ html[data-skin='album']:not(.dark) { --page-bg: #f0f1e9; }
 html[data-skin='alpine']:not(.dark) { --page-bg: #eef1fa; }
 .edition-shell .site-search input { min-width: 0; border-color: var(--edition-rule); }
 .edition-shell .edition-topbar { background-color: var(--edition-paper); border-color: var(--edition-rule); }
-.edition-topbar .site-nav-links { background: transparent; }
-.edition-topbar .site-nav-links a[aria-current='page'],
+/* 参考版式的顶栏也保留同款导航胶囊（2026-12-15 修旧账）。
+   原先这里写的是 background: transparent —— 结果首页有外胶囊、文章页只剩
+   当前项一个描边圈，两套观感。参考版式顶栏本身是 94% 不透明的暖纸，
+   纯 bg-white/40 叠上去看不出来，所以补一圈细描边把胶囊立住。 */
+.edition-topbar .site-nav-links {
+  background-color: rgb(255 255 255 / .55);
+  border: 1px solid var(--edition-rule);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .65);
+}
+.dark .edition-topbar .site-nav-links {
+  background-color: rgb(255 255 255 / .05);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .05);
+}
+/* 导航当前项的底交给滑动玻璃胶囊（.nav-pill），顶栏 a 只留文字（Tailwind text-white）；
+   这里只剩 reference 后台折叠菜单（details 形态，未做胶囊）的老高亮 */
 .edition-admin-mobile a[aria-current='page'] {
   color: var(--edition-active);
   background-color: color-mix(in srgb, var(--edition-active) 13%, var(--edition-paper));
@@ -38,7 +51,8 @@ html[data-skin='alpine']:not(.dark) { --page-bg: #eef1fa; }
   background: var(--edition-paper);
   box-shadow: 0 4px 18px rgb(58 46 37 / .045);
 }
-.edition-shell .admin-rail a[aria-current='page'] { background: var(--edition-active); color: var(--edition-paper); }
+/* 后台侧栏在参考版式下的当前项：底由 .nav-pill 玻璃胶囊画，不再铺 edition-active 色块 */
+.edition-shell .admin-rail a[aria-current='page'] { background: none; color: #fff; }
 .edition-admin-mobile { margin-bottom: 1rem; padding: .65rem 1rem; border: 1px solid var(--edition-rule); border-radius: .85rem; background: var(--edition-paper); }
 .edition-admin-mobile summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
 .edition-admin-mobile summary span { margin-left: .75rem; color: var(--edition-muted); font-size: .75rem; }

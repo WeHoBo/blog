@@ -4,10 +4,15 @@
        bg-white/60 在天和草地上都是「一层薄玻璃」，和页面里的毛玻璃面板同一种材质。 -->
   <ReferenceRail v-if="rail && !admin" :preview="preview" @appearance="settingsOpen = true" />
   <header
-    class="site-navigation fixed top-0 inset-x-0 z-50 transition-all duration-300 border-b border-white/60 dark:border-gray-700 backdrop-blur-md bg-white/60 dark:bg-gray-900/80"
-    :class="{ '-translate-y-full': hidden && !reference, 'translate-y-0': !hidden || reference, 'edition-toolbar': rail, 'edition-topbar': reference && !rail }"
+    class="site-navigation fixed inset-x-0 z-50 transition-all duration-300"
+    :class="[
+      pill
+        ? 'top-2 mx-auto w-[calc(100%_-_1rem)] max-w-5xl rounded-full border border-gray-200/80 dark:border-white/10 bg-white/80 dark:bg-gray-900/85 backdrop-blur-md shadow-paper'
+        : 'top-0 w-full border-b border-white/60 dark:border-gray-700 bg-white/60 dark:bg-gray-900/80 backdrop-blur-md',
+      { 'edition-toolbar': rail, 'edition-topbar': reference && !rail },
+    ]"
   >
-    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-4 flex items-center justify-between gap-3 transition-[height] duration-300" :class="scrolled ? 'h-14' : 'h-16'">
       <!-- Brand：logo（矢量，24px 下笔画也清楚）+ 字标。
            原来的「B ↔ </> 3D 翻转」是个纯装饰的假 logo，和站点气质不搭，
            换成真实的站点标识后，浏览器标签页、分享卡、顶栏三处是同一个图形。 -->
@@ -22,7 +27,10 @@
 
       <!-- Desktop Nav：当前页用「墨色实心胶囊」标出来（截图里的样子）。
            之前只有 hover 反馈，读到第几页得靠猜。 -->
-      <nav class="site-nav-links hidden lg:flex items-center gap-1 bg-white/40 dark:bg-white/5 rounded-full px-1 py-1 backdrop-blur-sm">
+      <nav ref="navEl" class="site-nav-links relative hidden lg:flex items-center gap-1 bg-white/40 dark:bg-white/5 rounded-full px-1 py-1 backdrop-blur-sm">
+        <!-- 当前项的玻璃胶囊：位置/宽高跟 [aria-current="page"] 走，切换时滑过去并沿移动方向拉长回弹 -->
+        <span ref="pillEl" class="nav-pill" :class="{ 'is-ready': pillBox.ready }"
+          :style="{ transform: `translate(${pillBox.x}px, ${pillBox.y}px)`, width: `${pillBox.w}px`, height: `${pillBox.h}px` }" aria-hidden="true"></span>
         <NuxtLink v-for="n in navItems" :key="n.to" :to="n.to" :class="navLinkClass(n.to)" :aria-current="isNavActive(n.to) ? 'page' : undefined">{{ n.label }}</NuxtLink>
       </nav>
 
@@ -305,6 +313,10 @@
         </div>
       </Transition>
     </Teleport>
+    <!-- 阅读进度：顶栏底部 2px 线，随页面滚动伸长（吸顶增强）。0% 时不可见；胶囊态缩进避开两端圆角 -->
+    <div class="pointer-events-none absolute bottom-0 h-[2px] origin-left rounded-full bg-primary-600/70 dark:bg-primary-400/70 transition-all duration-300"
+      :class="pill ? 'inset-x-8' : 'inset-x-0'"
+      :style="{ transform: `scaleX(${progress})` }" aria-hidden="true"></div>
   </header>
 </template>
 
@@ -313,6 +325,7 @@ import type { WallpaperMode, WallpaperPreference } from '~/composables/useWallpa
 import { SKINS, skinOf, isReferenceLayout, type SkinId } from '~/composables/useSkin'
 import { ossImage, IMG_W } from '~/utils/image'
 import { withViewTransition, originFromElement } from '~/utils/viewTransition'
+import { useSlidingPill } from '~/composables/useSlidingPill'
 
 defineProps<{ admin?: boolean; preview?: boolean }>()
 const { reference, rail } = useReferenceShell()
@@ -337,8 +350,12 @@ const {
   clear: clearHistory
 } = useSearchHistory()
 
-const hidden = ref(false)
-let lastScrollY = 0
+/** 滚动超过 16px 后顶栏收缩（64→56px）；进入胶囊态（浮动长胶囊），把视口还给内容 */
+const scrolled = ref(false)
+/** 页面滚动进度 0–1，驱动顶栏底部那条 2px 阅读进度线 */
+const progress = ref(0)
+/** 胶囊态：下滚后顶栏缩成悬浮长胶囊（DeepSeek 式）。手风琴菜单展开 / 侧栏版式不强做 */
+const pill = computed(() => scrolled.value && !rail.value && !mobileOpen.value)
 let scrollRafId = 0
 
 function handleLogout() {
@@ -361,17 +378,15 @@ function handleScroll() {
   scrollRafId = requestAnimationFrame(() => {
     scrollRafId = 0
     const y = window.scrollY
-    if (y > lastScrollY && y > 60) {
-      hidden.value = true
-    } else if (y < lastScrollY) {
-      hidden.value = false
-    }
-    lastScrollY = y
+    // 不再「下滚隐藏」：下滚后顶栏收成悬浮胶囊常显（DeepSeek 式），上滚回顶端变回全宽
+    scrolled.value = y > 16
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    progress.value = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0
   })
 }
 
 onMounted(() => {
-  lastScrollY = window.scrollY
+  handleScroll()
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('keydown', handleHotkey)
   document.addEventListener('click', onDocumentClick)
@@ -399,6 +414,17 @@ const navItems = computed(() => reference.value
   ? [NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)]
   : NAV)
 
+/** 顶栏导航的滑动玻璃胶囊：跟着当前项走（切换皮肤 / 登录态都会让导航项变） */
+const navEl = ref<HTMLElement | null>(null)
+const pillEl = ref<HTMLElement | null>(null)
+const { box: pillBox } = useSlidingPill(navEl, pillEl, () => [
+  route.fullPath,
+  route.query.view ?? '',
+  authStore.isLoggedIn,
+  reference.value,
+  rail.value,
+])
+
 function isNavActive(to: string) {
   if (reference.value && (to === '/' || to === '/?view=articles')) {
     const listing = route.query.view === 'articles' || !!(route.query.keyword || route.query.tagId || route.query.categoryId)
@@ -415,9 +441,10 @@ function isNavActive(to: string) {
  */
 function navLinkClass(to: string) {
   const active = isNavActive(to)
+  // 当前项的底交给 .nav-pill 玻璃胶囊（含高光描边）；a 只留文字，z-10 浮到胶囊上面
   return active
-    ? 'px-3 py-1.5 rounded-full text-sm text-white bg-gray-900 dark:bg-gray-100 dark:text-gray-900 transition'
-    : 'px-3 py-1.5 rounded-full text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition'
+    ? 'relative z-10 px-3 py-1.5 rounded-full text-sm text-white font-medium transition-colors'
+    : 'relative z-10 px-3 py-1.5 rounded-full text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-colors'
 }
 
 /** 用「实际解析后的主题」驱动开关：跟随系统时 preference 是 'system'，直接比较会永远显示为关 */

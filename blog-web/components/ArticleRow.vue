@@ -7,7 +7,7 @@
        ⚠️ 标题从「12px 单行 truncate」改成「13px 两行 line-clamp-2」是有意的：
           400px 宽的栏里放 12px 单行，等于把空间浪费在留白上。代价是
           588px 高度内能放的行数从 9 行降到 7 行 —— 少看两篇，但标题读得懂。 -->
-  <NuxtLink :to="articlePath(article)"
+  <NuxtLink :to="articlePath(article)" v-reveal
     class="flex items-center gap-2.5 h-[68px] transition-colors group"
     :class="[
       flat

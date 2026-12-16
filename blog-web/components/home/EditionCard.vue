@@ -10,7 +10,9 @@
         <time v-if="date" :datetime="date">{{ date }}</time>
       </span>
       <strong class="story-title" v-html="highlightKeyword(article.title, keyword)"></strong>
-      <span v-if="variant !== 'compact' && article.summary" class="story-summary" v-html="highlightKeyword(article.summary, keyword)"></span>
+      <!-- 正文命中片段优先于摘要（与 ArticleCard 同口径）；没有片段时回落摘要 -->
+      <span v-if="variant !== 'compact' && (article.snippet || article.summary)" class="story-summary"
+        v-html="highlightKeyword(article.snippet || article.summary, keyword)"></span>
       <span class="story-foot">
         <time v-if="variant === 'row' || variant === 'compact' || (variant === 'grid' && !cover)" :datetime="date">{{ date }}</time>
         <ReadingTime v-if="variant === 'feature' && article.wordCount" :word-count="article.wordCount" />
@@ -33,7 +35,7 @@ import { ossImage } from '~/utils/image'
 import { highlightKeyword } from '~/utils/highlight'
 
 const props = defineProps<{
-  article: { id: number; slug?: string; title: string; cover?: string; summary?: string; publishAt?: string;
+  article: { id: number; slug?: string; title: string; cover?: string; summary?: string; snippet?: string; publishAt?: string;
     createTime?: string; viewCount?: number; wordCount?: number; commentCount?: number; categoryName?: string; isFeatured?: number }
   variant: 'row' | 'compact' | 'grid' | 'feature'
   keyword?: string

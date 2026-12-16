@@ -329,7 +329,7 @@
             <!-- 分区切换：按分类看，避免「想找实验报告得刷过十几篇外文阅读」。
                  ⚠️ 这是**右栏局部**的筛选，与顶栏搜索/左栏分类抽屉那套全局筛选互不干扰：
                  全局筛选一旦生效，整页会退回单列表（showSide=false），这里直接不渲染。 -->
-            <div v-if="sideCats.length" class="flex flex-wrap gap-1.5 mb-2 px-1">
+            <HScroll v-if="sideCats.length" gap="0.375rem" class="mb-2 px-1">
               <button type="button" @click="selectSideCat(null)"
                 class="px-2.5 py-1 rounded-full text-[11px] border transition"
                 :class="sideCatId === null
@@ -344,7 +344,7 @@
                   : 'bg-white border-gray-200 dark:bg-white/5 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400'">
                 {{ c.name }}
               </button>
-            </div>
+            </HScroll>
 
             <ScrollPane :max-height="sidePaneMax" :count="sideList.length" :complete="!sideFeed.hasMore && !sideFeed.error">
               <div class="divide-y divide-gray-100 dark:divide-gray-700/60" :class="sideCatLoading ? 'opacity-50 transition-opacity' : ''">
