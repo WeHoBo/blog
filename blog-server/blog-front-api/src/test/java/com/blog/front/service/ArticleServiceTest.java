@@ -1,6 +1,7 @@
 package com.blog.front.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -30,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -235,6 +239,108 @@ class ArticleServiceTest {
         assertTrue(sql.contains("summary"), "摘要也应参与匹配（正文太长，不进 LIKE）");
         assertTrue(sql.contains("category_id"), "分类名命中应并入查询");
         assertTrue(sql.contains("JOIN tag") && sql.contains("t.name LIKE"), "标签查询应在数据库中完成，避免截断");
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void page_keyword_withoutFulltextIndex_keepsLikeOnly() {
+        ArticleService s = service(); // 没调 detectFulltextIndex → fulltextReady=false
+        ArgumentCaptor<Wrapper<Article>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        when(articleMapper.selectPage(any(), captor.capture())).thenReturn(new Page<>());
+
+        s.page(1, 10, null, null, "Java", null, "time");
+
+        String sql = captor.getValue().getSqlSegment();
+        assertFalse(sql.contains("MATCH("), "索引未就绪时不能拼 MATCH，否则 Can't find FULLTEXT index 直接 500");
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void page_keyword_withFulltextIndex_addsBodyMatch() {
+        ArticleService s = service();
+        when(articleMapper.countFulltextIndex()).thenReturn(1);
+        s.detectFulltextIndex();
+        ArgumentCaptor<Wrapper<Article>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        when(articleMapper.selectPage(any(), captor.capture())).thenReturn(new Page<>());
+
+        s.page(1, 10, null, null, "容器 部署", null, "time");
+
+        AbstractWrapper<?, ?, ?> aw = (AbstractWrapper<?, ?, ?>) captor.getValue();
+        String sql = aw.getSqlSegment();
+        assertTrue(sql.contains("MATCH(title, summary, content_md) AGAINST"), "正文应通过 ngram 全文索引参与匹配");
+        assertTrue(aw.getParamNameValuePairs().values().stream()
+                        .anyMatch(v -> "+\"容器\" +\"部署\"".equals(String.valueOf(v))),
+                "关键词应转成布尔短语查询，词间 AND");
+    }
+
+    @Test
+    void toBooleanQuery_stripsBooleanOperators() {
+        assertEquals("+\"容器\" +\"部署\"", ArticleService.toBooleanQuery("容器  部署"));
+        assertEquals("+\"docker\"", ArticleService.toBooleanQuery("-docker* (\""));
+        assertNull(ArticleService.toBooleanQuery("+++ ( ) *"), "全是操作符时返回 null，不拼 MATCH");
+    }
+
+    @Test
+    void page_keyword_withFulltextIndex_attachesBodySnippetsForMatchedRecords() {
+        ArticleService s = service();
+        when(articleMapper.countFulltextIndex()).thenReturn(1);
+        s.detectFulltextIndex();
+
+        Article hit = new Article();
+        hit.setId(5L);
+        hit.setTitle("Docker 实验");
+        hit.setSummary("摘要里没有关键词");
+        Article miss = new Article();
+        miss.setId(6L);
+        miss.setTitle("操作系统引论");
+        Page<Article> page = new Page<>();
+        page.setRecords(new ArrayList<>(List.of(hit, miss)));
+        when(articleMapper.selectPage(any(), any())).thenReturn(page);
+
+        Article row = new Article();
+        row.setId(5L);
+        row.setSnippet("见 [文档](https://x) 里的 ## 容器\n部署 `docker run` 说明");
+        when(articleMapper.selectContentSnippets(anyList(), eq("容器"))).thenReturn(List.of(row));
+
+        Page<Article> out = s.page(1, 10, null, null, "容器 部署", null, "time");
+
+        assertEquals("…见 文档 里的 容器 部署 docker run 说明…", out.getRecords().get(0).getSnippet());
+        assertNull(out.getRecords().get(1).getSnippet(), "正文没命中的记录不回填，前端回落摘要");
+        verify(articleMapper).selectContentSnippets(anyList(), eq("容器"));
+    }
+
+    @Test
+    void page_keyword_withoutFulltext_neverQueriesSnippets() {
+        ArticleService s = service();
+        when(articleMapper.selectPage(any(), any())).thenReturn(new Page<>());
+        s.page(1, 10, null, null, "容器", null, "time");
+        verify(articleMapper, never()).selectContentSnippets(anyList(), anyString());
+    }
+
+    @Test
+    void page_keyword_singleChar_skipsContentSnippets() {
+        ArticleService s = service();
+        when(articleMapper.countFulltextIndex()).thenReturn(1);
+        s.detectFulltextIndex();
+        Article a = new Article();
+        a.setId(1L);
+        Page<Article> page = new Page<>();
+        page.setRecords(new ArrayList<>(List.of(a)));
+        when(articleMapper.selectPage(any(), any())).thenReturn(page);
+
+        s.page(1, 10, null, null, "容", null, "time");
+
+        verify(articleMapper, never()).selectContentSnippets(anyList(), anyString());
+    }
+
+    @Test
+    void cleanSnippet_stripsMarkdownToReadableText() {
+        assertEquals("…见 文档 里的 容器 部署 说明…",
+                ArticleService.cleanSnippet("见 [文档](https://x) 里的 ![图](a.png)## 容器\n部署 `说明`"));
+        assertEquals("", ArticleService.cleanSnippet(null));
+        String longText = ArticleService.cleanSnippet("x".repeat(120));
+        assertTrue(longText.endsWith("…"));
+        assertEquals(99, longText.length(), "96 字 + 省略号 + 头尾包装");
     }
 
     @SuppressWarnings("unchecked")

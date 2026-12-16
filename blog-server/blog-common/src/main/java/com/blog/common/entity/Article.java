@@ -17,6 +17,10 @@ public class Article extends BaseEntity {
     @TableField(exist = false)
     private String editVersion;
 
+    /** 搜索时正文命中片段（仅公开列表接口填充；未命中正文 / 非搜索为 null） */
+    @TableField(exist = false)
+    private String snippet;
+
     private String slug;
 
     private String contentMd;

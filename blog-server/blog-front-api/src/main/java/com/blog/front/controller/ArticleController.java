@@ -153,6 +153,11 @@ public class ArticleController {
                 item.put("publishAt", a.getPublishAt());
                 item.put("createTime", a.getCreateTime());
                 item.put("wordCount", a.getWordCount() != null ? a.getWordCount() : 0);
+                // 搜索正文命中片段（服务层已只在「全文索引就绪且正文命中」时填充）；
+                // 非搜索 / 只命中标题摘要时为 null，不放 key，前端回落摘要
+                if (a.getSnippet() != null && !a.getSnippet().isBlank()) {
+                    item.put("snippet", a.getSnippet());
+                }
                 if (a.getUserId() != null) {
                     User author = userMap.get(a.getUserId());
                     if (author != null) {

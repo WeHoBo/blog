@@ -18,6 +18,27 @@ public interface ArticleMapper extends BaseMapper<Article> {
 
     String PUBLICATION_TIME = "COALESCE(publish_at, create_time)";
 
+    /**
+     * 全文索引是否已建（见 sql/fulltext-search.sql）。
+     * 搜索据此决定是否拼 MATCH ... AGAINST：没建索引时退回 LIKE，避免 "Can't find FULLTEXT index" 直接 500。
+     */
+    @Select("SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() "
+            + "AND TABLE_NAME = 'article' AND INDEX_NAME = 'ft_article_search'")
+    int countFulltextIndex();
+
+    /**
+     * 搜索命中正文时的上下文片段：关键词首次出现位置前约 24 字起取 96 字。
+     * 只在「全文索引就绪 + 关键词 ≥2 字」时调用；正文没命中该词返回 NULL，前端回落摘要。
+     */
+    @Select("<script>"
+            + "SELECT id, CASE WHEN LOCATE(#{term}, content_md) &gt; 0 "
+            + "THEN SUBSTRING(content_md, GREATEST(1, LOCATE(#{term}, content_md) - 24), 96) "
+            + "ELSE NULL END AS snippet "
+            + "FROM article WHERE id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    List<Article> selectContentSnippets(@Param("ids") List<Long> ids, @Param("term") String term);
+
     /** 先锁定文章再比较编辑版本和保存快照，避免两个编辑会话互相覆盖。 */
     @Select("SELECT * FROM article WHERE id = #{id} AND is_deleted = 0 FOR UPDATE")
     Article lockForEdit(@Param("id") Long id);

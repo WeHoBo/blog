@@ -23,6 +23,7 @@ import com.blog.front.cache.ArticleCacheKeys;
 import com.blog.front.util.DocxToMdUtil;
 import com.blog.front.util.FrontMatter;
 import com.blog.front.util.WordCounter;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -77,6 +78,27 @@ public class ArticleService {
     private final RedisTemplate<String, Object> redisTemplate;
     /** 文章从公开变为非公开时，顺手把知识库里的向量也撤掉 */
     private final RagIndexClient ragIndexClient;
+
+    /**
+     * 全文索引是否就绪（@PostConstruct 探测一次）。
+     * 存在 → 搜索拼 MATCH(title, summary, content_md) AGAINST ...；不存在 → 退回原来的 LIKE
+     * （不会 500，只是正文搜不到）。非 final，不参与 @RequiredArgsConstructor，测试构造器保持 7 参不变。
+     */
+    private volatile boolean fulltextReady = false;
+
+    @PostConstruct
+    void detectFulltextIndex() {
+        try {
+            fulltextReady = articleMapper.countFulltextIndex() > 0;
+            if (!fulltextReady) {
+                log.warn("[搜索] 未检测到 FULLTEXT 索引 ft_article_search，搜索只匹配标题/摘要/分类/标签；"
+                        + "请先执行 blog-server/sql/fulltext-search.sql");
+            }
+        } catch (Exception e) {
+            fulltextReady = false;
+            log.warn("[搜索] 全文索引探测失败，搜索退回 LIKE: {}", e.toString());
+        }
+    }
 
     // =================================================================
     // 列表 / 详情
@@ -136,17 +158,123 @@ public class ArticleService {
                 // 列表卡片上的日期优先显示「发布时间」，所以要把它一起查出来
                 Article::getPublishAt,
                 Article::getUserId);
-        return articleMapper.selectPage(new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(100, pageSize))), wrapper);
+        Page<Article> result = articleMapper.selectPage(new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(100, pageSize))), wrapper);
+        attachContentSnippets(result, keyword);
+        return result;
     }
 
-    /** 标题、摘要、分类和标签使用同一个 OR 分组，外层公开状态与分页条件对四者都生效。 */
+    /** 标题、摘要、分类和标签使用同一个 OR 分组，外层公开状态与分页条件对四者都生效；索引就绪时再加正文。 */
     private void applyKeywordSearch(LambdaQueryWrapper<Article> wrapper, String keyword) {
         String pattern = "%" + keyword + "%";
-        wrapper.and(w -> w.like(Article::getTitle, keyword)
-                .or().like(Article::getSummary, keyword)
-                .or().exists("SELECT 1 FROM category c WHERE c.id=article.category_id AND c.name LIKE {0}", pattern)
-                .or().exists("SELECT 1 FROM article_tag atg JOIN tag t ON t.id=atg.tag_id "
-                        + "WHERE atg.article_id=article.id AND t.name LIKE {0}", pattern));
+        String booleanQuery = fulltextReady ? toBooleanQuery(keyword) : null;
+        wrapper.and(w -> {
+            w.like(Article::getTitle, keyword)
+                    .or().like(Article::getSummary, keyword)
+                    .or().exists("SELECT 1 FROM category c WHERE c.id=article.category_id AND c.name LIKE {0}", pattern)
+                    .or().exists("SELECT 1 FROM article_tag atg JOIN tag t ON t.id=atg.tag_id "
+                            + "WHERE atg.article_id=article.id AND t.name LIKE {0}", pattern);
+            if (booleanQuery != null) {
+                // 正文命中走 ngram 全文索引；索引不存在时不拼，避免 "Can't find FULLTEXT index" 让搜索 500
+                w.or().apply("MATCH(title, summary, content_md) AGAINST ({0} IN BOOLEAN MODE)", booleanQuery);
+            }
+        });
+    }
+
+    /**
+     * 把用户关键词转成 BOOLEAN MODE 的短语查询：按空白拆词，每个词都必须命中（+ "词"）。
+     * 清掉会改变布尔语法的符号（引号、+、-、*、括号等）；结果仍走 {0} 占位，不会被拼进 SQL。
+     */
+    static String toBooleanQuery(String keyword) {
+        String cleaned = keyword.replaceAll("[\"\\-+*()~<>@\\\\]", " ").trim();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String part : cleaned.split("\\s+")) {
+            String w = part.trim();
+            if (w.isEmpty()) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append("+\"").append(w).append('"');
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /**
+     * 搜索时补「正文命中片段」：全文索引让正文参与匹配之后，结果卡片上的摘要可能和
+     * 关键词毫无关系（命中在正文里），读者不知道为什么被搜出来。这里给本页记录查
+     * content_md 里关键词前后的一小段，卡片优先展示它；查不到就保持 null，前端回落摘要。
+     *
+     * <p>只在「索引就绪 + 关键词 ≥2 字」时做：ngram_token_size=2 的单字不进正文，没意义。
+     * 查询失败只记日志 —— 片段是展示增强，不能让搜索整个 500。
+     */
+    private void attachContentSnippets(Page<Article> result, String keyword) {
+        if (!fulltextReady || result == null || result.getRecords() == null || result.getRecords().isEmpty()
+                || StrUtil.isBlank(keyword)) {
+            return;
+        }
+        String kw = keyword.trim();
+        if (kw.length() < 2) {
+            return;
+        }
+        // 多词时用第一个词定位（SQL 的 LOCATE 查整串，带空格的整串正文里不会有）
+        String term = kw.split("\\s+")[0];
+        if (term.length() < 2) {
+            return;
+        }
+        List<Long> ids = result.getRecords().stream().map(Article::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        try {
+            List<Article> rows = articleMapper.selectContentSnippets(ids, term);
+            if (rows == null || rows.isEmpty()) {
+                return;
+            }
+            Map<Long, String> byId = new HashMap<>();
+            for (Article row : rows) {
+                String clean = cleanSnippet(row.getSnippet());
+                if (!clean.isEmpty()) {
+                    byId.put(row.getId(), clean);
+                }
+            }
+            for (Article a : result.getRecords()) {
+                String sn = byId.get(a.getId());
+                if (sn != null) {
+                    a.setSnippet(sn);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[搜索] 正文命中片段查询失败（不影响结果列表）: {}", e.toString());
+        }
+    }
+
+    /**
+     * 把 Markdown 正文片段清成一行可读文本：图片整段去掉、链接留文字、去代码围栏与行内标记、
+     * 去残留 HTML 标签、折叠空白；超过 96 字截断，头尾加省略号。
+     * 输出要进前端 highlightKeyword（先转义再加 mark），所以这里不做任何 HTML 转义。
+     */
+    static String cleanSnippet(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String t = raw;
+        t = t.replaceAll("!\\[[^\\]]*\\]\\([^)]*\\)", " ");
+        t = t.replaceAll("\\[([^\\]]*)\\]\\([^)]*\\)", "$1");
+        t = t.replaceAll("```[a-zA-Z0-9_-]*", " ");
+        t = t.replaceAll("[`*_#>~|]", " ");
+        t = t.replaceAll("<[^>]+>", " ");
+        t = t.replaceAll("\\s+", " ").trim();
+        if (t.isEmpty()) {
+            return "";
+        }
+        if (t.length() > 96) {
+            t = t.substring(0, 96) + "…";
+        }
+        return "…" + t + "…";
     }
 
     public Page<Article> adminPage(int pageNum, int pageSize, String keyword, Integer status, Long categoryId) {
