@@ -276,6 +276,8 @@ AGENT_MAX_STEPS=5
 AGENT_TOTAL_MS=240000
 AGENT_TOOL_TIMEOUT=10
 AGENT_TEMPERATURE_DECIDE=0.2
+# 思考模式（r21）：off=关闭（默认，出字最快）/ answer_only=只有正式回答保留思考 / on=跟随厂商默认
+LLM_THINKING=off
 # ---- 联网搜索（P3）----
 WEB_SEARCH_ENABLED=1
 WEB_SEARCH_PROVIDERS=tavily,bocha

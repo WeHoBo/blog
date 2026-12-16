@@ -63,7 +63,9 @@ def active_model() -> dict | None:
     cfg = _fetch()
 
     with _lock:
-        _cache["at"] = now
+        # 时间戳取「拉取结束」那一刻：用拉取前的时间，遇到 Java 响应慢（最长 3s）时
+        # 这份缓存实际只活 2 秒，紧接着的第二次读取又要去拉一遍
+        _cache["at"] = time.time()
         _cache["cfg"] = cfg
     return cfg
 

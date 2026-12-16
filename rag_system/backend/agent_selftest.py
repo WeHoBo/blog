@@ -190,6 +190,7 @@ def main() -> None:
 
     web_search_cases()
     fallback_cases()
+    thinking_cases()
 
     print(f"\n全部通过：{PASSED} 项")
 
@@ -750,6 +751,164 @@ def fallback_cases() -> None:
         model_registry.invalidate()
     ok("Java 下发的 fallback 字段名与 Python 解析一致（写错只会静默不降级）")
 
+
+
+def thinking_cases() -> None:
+    """
+    r21：思考模式开关 + 拉模型配置不阻塞事件循环。
+
+    用本机一个假的 OpenAI 兼容服务（只认 /chat/completions）把真实的 LLMClient 代码路径跑一遍：
+    请求体里到底带没带 thinking、思考内容有没有漏进正文、厂商拒收 thinking 时能不能自愈。
+    这些只有「真发一次 HTTP」才验得出来，纯函数断言覆盖不到 SDK 的序列化。
+    """
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from llm_client import LLMClient, _thinking_kwargs
+
+    print("[14] 思考模式开关（LLM_THINKING）")
+
+    glm = dict(_cfg("glm-4.5-air"), base_url="https://open.bigmodel.cn/api/paas/v4")
+    other = dict(_cfg("deepseek-chat"), base_url="https://api.deepseek.com")
+    old_mode = config.LLM_THINKING
+
+    # ---------- 判定表：哪种组合下发 thinking ----------
+    try:
+        off = {"thinking": {"type": "disabled"}}
+        config.LLM_THINKING = "off"
+        assert _thinking_kwargs(glm, "decide") == off and _thinking_kwargs(glm, "answer") == off
+        config.LLM_THINKING = "answer_only"
+        assert _thinking_kwargs(glm, "decide") == off, "answer_only 只关决策段"
+        assert _thinking_kwargs(glm, "answer") == {}, "answer_only 的回答段保留思考"
+        config.LLM_THINKING = "on"
+        assert _thinking_kwargs(glm, "decide") == {} and _thinking_kwargs(glm, "answer") == {}
+        # 非智谱模型永远不下发这个私有参数（DeepSeek 等厂商不认识）
+        config.LLM_THINKING = "off"
+        assert _thinking_kwargs(other, "decide") == {} and _thinking_kwargs(other, "answer") == {}
+        # 写错的取值按「不传」处理，不能把线上打挂
+        config.LLM_THINKING = "maybe"
+        assert _thinking_kwargs(glm, "decide") == {}
+    finally:
+        config.LLM_THINKING = old_mode
+    ok("off/answer_only/on 按段下发；非智谱模型与写错的取值一律不传")
+
+    # ---------- 假服务：记录请求体，按开关模拟「厂商拒收 thinking」 ----------
+    seen: list[dict] = []
+    reject = {"thinking": False}
+    tools = [{"type": "function", "function": {"name": "search_knowledge",
+                                               "description": "d",
+                                               "parameters": {"type": "object", "properties": {}}}}]
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def _json(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            req = json.loads(self.rfile.read(n) or b"{}")
+            seen.append(req)
+            if reject["thinking"] and "thinking" in req:
+                # 智谱真实的参数错误长这样：报错文案里并不含 "thinking" 这个词
+                self._json(400, {"error": {"code": "1214", "message": "参数非法。请检查文档。"}})
+                return
+            if not req.get("stream"):
+                self._json(200, {
+                    "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                        "role": "assistant", "content": None,
+                        "tool_calls": [{"id": "call_1", "type": "function", "function": {
+                            "name": "search_knowledge", "arguments": "{\"query\":\"x\"}"}}]}}],
+                    "usage": {"prompt_tokens": 11, "completion_tokens": 9},
+                })
+                return
+            # 流式：先思考、后正文 —— 与智谱真实响应的顺序一致
+            chunks = [
+                {"choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "让我想想"}}]},
+                {"choices": [{"index": 0, "delta": {"reasoning_content": "……想好了"}}]},
+                {"choices": [{"index": 0, "delta": {"content": "你好"}}]},
+                {"choices": [{"index": 0, "delta": {"content": "，世界"}}]},
+                {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+                {"choices": [], "usage": {"prompt_tokens": 7, "completion_tokens": 5}},
+            ]
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            for c in chunks:
+                self.wfile.write(("data: " + json.dumps(c) + "\n\n").encode())
+            self.wfile.write(b"data: [DONE]\n\n")
+
+    # 本机若配了 HTTP 代理，httpx 会把 127.0.0.1 也送进代理 —— 必须显式绕开
+    os.environ["NO_PROXY"] = "127.0.0.1,localhost," + os.environ.get("NO_PROXY", "")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    cfg = dict(glm, base_url=f"http://127.0.0.1:{server.server_address[1]}/v4")
+    client = LLMClient()
+    messages = [{"role": "user", "content": "你好"}]
+
+    try:
+        # ---------- 拉模型配置不能卡住事件循环 ----------
+        threads: list[int] = []
+
+        def slow_current():
+            threads.append(threading.get_ident())
+            return cfg
+
+        client.current = slow_current
+        client.fallback = lambda: None
+        asyncio.run(client.chat_once(messages, tools))
+        asyncio.run(collect(client.stream_chat(messages, {})))
+        assert len(threads) == 2 and all(t != threading.get_ident() for t in threads), \
+            "current() 必须在线程里执行：它内部是同步 HTTP，跑在事件循环上会卡住所有人的流式输出"
+        ok("拉模型配置（同步 HTTP）已移到线程，不再阻塞事件循环")
+
+        # ---------- off：决策段 + 回答段都带 thinking=disabled，思考内容不漏进正文 ----------
+        config.LLM_THINKING = "off"
+        seen.clear()
+        msg, usage = asyncio.run(client.chat_once(messages, tools))
+        assert seen[-1]["thinking"] == {"type": "disabled"} and seen[-1]["stream"] is False, seen[-1]
+        assert msg.tool_calls[0].function.name == "search_knowledge", msg
+        assert usage == {"prompt_tokens": 11, "completion_tokens": 9}, usage
+
+        sink: dict = {}
+        pieces = asyncio.run(collect(client.stream_chat(messages, sink)))
+        assert seen[-1]["thinking"] == {"type": "disabled"} and seen[-1]["stream"] is True, seen[-1]
+        assert pieces == ["你好", "，世界"], "只能拿到正文两个增量，思考内容不能漏进来"
+        assert sink == {"prompt_tokens": 7, "completion_tokens": 5}, sink
+        ok("关闭思考：两段请求都带 thinking=disabled，思考内容不会混进正文")
+
+        # ---------- on：一个参数都不多传（= 改动之前的行为） ----------
+        config.LLM_THINKING = "on"
+        seen.clear()
+        asyncio.run(client.chat_once(messages, tools))
+        asyncio.run(collect(client.stream_chat(messages, {})))
+        assert all("thinking" not in r for r in seen), seen
+        ok("LLM_THINKING=on 时请求体与改动前完全一致（不传 thinking）")
+
+        # ---------- 厂商拒收 thinking：去掉后重试一次，请求不能失败 ----------
+        reject["thinking"] = True
+        config.LLM_THINKING = "off"
+        seen.clear()
+        msg, _ = asyncio.run(client.chat_once(messages, tools))
+        assert msg.tool_calls[0].function.name == "search_knowledge"
+        assert len(seen) == 2 and "thinking" in seen[0] and "thinking" not in seen[1], \
+            [sorted(r) for r in seen]
+        seen.clear()
+        pieces = asyncio.run(collect(client.stream_chat(messages, {})))
+        assert pieces == ["你好", "，世界"] and len(seen) == 2 and "thinking" not in seen[1], (pieces, seen)
+        ok("厂商返回 4xx 拒收 thinking 时自动去掉重试，问答不中断")
+    finally:
+        config.LLM_THINKING = old_mode
+        server.shutdown()
+        server.server_close()
 
 
 if __name__ == "__main__":

@@ -214,6 +214,8 @@ def health(probe: bool = False):
         # 联网搜索是否可用（开关 + 至少一个 provider 有密钥）。
         # 部署后看这一项就知道"web_search 到底挂上没挂上"，不用等用户提问才发现。
         "webSearch": _web_search_available(),
+        # 思考模式当前取值（off / answer_only / on）。部署后看这一项就知道 .env 里的开关有没有生效。
+        "thinking": getattr(config, "LLM_THINKING", "off"),
     }
 
 

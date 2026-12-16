@@ -64,6 +64,22 @@ USAGE_REPORT_ENABLED = os.getenv("USAGE_REPORT_ENABLED", "1") != "0"
 # 少数厂商不认这个参数，代码里会自动降级重试。
 LLM_INCLUDE_USAGE = os.getenv("LLM_INCLUDE_USAGE", "1") != "0"
 
+# ---------------- 思考模式（Thinking / 深度推理） ----------------
+# 背景：智谱 GLM-4.5 系列「默认开启动态思考」，流式响应里先吐 reasoning_content（思考）、
+# 再吐 content（正文）。思考期间前端什么都显示不出来 —— 用户看到的就是「AI 卡了十几秒」。
+# 而本站的问答以「检索站内文章 → 简洁作答」为主，不需要深度推理；官方文档也把
+# 「事实检索、分类」列为无需思考的任务（选哪个工具本质上就是分类）。
+#
+# 取值：
+#   off         两段都关闭思考（默认，最快出字）
+#   answer_only 只有「决策段」（选工具）关闭，正式回答仍保留思考（答难题更稳，但出字慢）
+#   on          不传 thinking 参数，完全跟随厂商默认（= 改动之前的行为）
+#
+# ⚠️ 只对智谱端点（baseUrl 含 bigmodel.cn）或 glm- 开头的模型生效 ——
+#    thinking 是智谱的私有参数，别的厂商不认；万一对方返回 4xx，代码会去掉它重试一次。
+# ⚠️ 非智谱的推理模型（deepseek-reasoner、Qwen3 等）用的是别的参数名，这里不管。
+LLM_THINKING = os.getenv("LLM_THINKING", "off").strip().lower()
+
 # ---------------- Agent 循环参数（见设计文档 §6.2） ----------------
 # 步数再多收益递减，成本线性上涨；实测 3 步内能解决绝大多数站内问题。
 AGENT_MAX_STEPS = int(os.getenv("AGENT_MAX_STEPS", "5"))

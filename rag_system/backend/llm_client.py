@@ -13,11 +13,14 @@ llm_client.py - 大模型调用封装（多厂商，OpenAI 兼容端点）
 
 RAG 提示词也在本模块组装：指令 + 检索到的上下文片段 + 用户问题。
 """
+import asyncio
+import inspect
 import os
 import threading
 from datetime import datetime
 from typing import Any
 
+import config
 import model_registry
 from config import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL
 
@@ -183,6 +186,55 @@ def _to_cfg(raw: dict) -> dict:
     }
 
 
+def _thinking_kwargs(cfg: dict, phase: str) -> dict:
+    """
+    思考模式开关（LLM_THINKING）：返回要并入请求体的参数，不需要时返回空 dict。
+
+    phase：decide = Agent 的「决策段」（只决定调不调工具、调哪个）；
+           answer = 「输出段」（真正写给用户看的回答）。
+
+    为什么默认关：智谱 GLM-4.5 系列默认开启思考，流式响应先吐 reasoning_content 再吐 content。
+    思考的几百上千个 token 前端一个字都显示不出来 —— 用户看到的就是「发了问题，十几秒没动静」。
+    而「选哪个工具」本质是分类，官方文档也把事实检索/分类列为不需要思考的任务。
+
+    ⚠️ thinking 是智谱的私有参数：只对智谱端点或 glm- 开头的模型下发。
+       别的厂商不认识这个字段，盲目下发可能直接 400。
+    ⚠️ 写错的取值按「不传」处理 —— 不能因为 .env 里拼错一个词就把线上问答打挂。
+    """
+    mode = (config.LLM_THINKING or "off").strip().lower()
+    if mode not in ("off", "answer_only"):
+        return {}
+    if mode == "answer_only" and phase == "answer":
+        return {}
+    base_url = str(cfg.get("base_url") or "")
+    model = str(cfg.get("model") or "")
+    if "bigmodel.cn" not in base_url and not model.lower().startswith("glm-"):
+        return {}
+    return {"thinking": {"type": "disabled"}}
+
+
+async def _create(fn, kwargs: dict) -> Any:
+    """
+    调 chat.completions.create，并对「厂商不认 thinking 参数」兜底重试一次。
+
+    去掉 thinking 之后发的就是改动之前的那个请求 —— 最坏也只是退回原行为，
+    不会比现在更差。只对 4xx 重试：超时/5xx/限流重试会重复计费，交给外层的降级逻辑处理。
+    """
+    if "extra_body" not in kwargs:
+        return await fn(**kwargs)
+    try:
+        return await fn(**kwargs)
+    except Exception as e:
+        status = getattr(e, "status_code", None)
+        rejected = (isinstance(status, int) and 400 <= status < 500) or type(e).__name__ == "BadRequestError"
+        if not rejected:
+            raise
+        body = dict(kwargs)
+        body.pop("extra_body", None)
+        print(f"[LLM] 厂商不认 thinking 参数（{type(e).__name__}），去掉后重试一次")
+        return await fn(**body)
+
+
 class LLMClient:
     """OpenAI 兼容端点客户端（支持运行时切换模型）"""
 
@@ -294,12 +346,15 @@ class LLMClient:
         state: 传入 dict 时会写入 {"model": 实际使用的模型, "degraded_from": 原模型或 None}。
         调用方必须按**实际使用的模型**记账 —— 降级了还按主模型单价算，账就是错的。
         """
-        cfg = self.current()
+        # current()/fallback() 里是 requests.get（同步、最长 3s）。直接在协程里调用会
+        # 卡住整个事件循环 —— 这 3 秒里所有人的 SSE 都停住，表现为「AI 集体卡顿」。
+        # 丢到线程里执行，事件循环继续给其他连接发 token。
+        cfg = await asyncio.to_thread(self.current)
         degraded_from: str | None = None
         try:
             msg, usage = await self._chat_once_with(cfg, messages, tools, temperature)
         except Exception as e:
-            fb = self.fallback() if _retryable(e) else None
+            fb = await asyncio.to_thread(self.fallback) if _retryable(e) else None
             if fb is None:
                 raise
             print(f"[LLM] 主模型 {cfg['model']} 调用失败（{type(e).__name__}: {e}），"
@@ -337,8 +392,12 @@ class LLMClient:
             elif not self._warned_no_tools:
                 self._warned_no_tools = True
                 print(f"[LLM] 当前模型 {cfg['model']} 标记为不支持工具调用，本轮不检索、直接回答")
+        # 决策段只决定「调不调工具、调哪个」，不需要深度思考
+        extra = _thinking_kwargs(cfg, "decide")
+        if extra:
+            kwargs["extra_body"] = extra
 
-        resp = await self._client(cfg).chat.completions.create(**kwargs)
+        resp = await _create(self._client(cfg).chat.completions.create, kwargs)
         usage: dict[str, int] = {}
         u = getattr(resp, "usage", None)
         if u is not None:
@@ -362,7 +421,8 @@ class LLMClient:
         降级规则（P4）：只有**一个字都还没发出去**时才换模型重试。
         已经吐出内容再从头来一遍，用户会看到两段重复的话，比直接报错更让人困惑。
         """
-        cfg = self.current()
+        # 同 chat_once：拉模型配置是同步 HTTP，不能卡住事件循环
+        cfg = await asyncio.to_thread(self.current)
         emitted = False
         degraded_from: str | None = None
         try:
@@ -370,7 +430,7 @@ class LLMClient:
                 emitted = True
                 yield piece
         except Exception as e:
-            fb = None if emitted else (self.fallback() if _retryable(e) else None)
+            fb = None if emitted else (await asyncio.to_thread(self.fallback) if _retryable(e) else None)
             if fb is None:
                 raise
             print(f"[LLM] 主模型 {cfg['model']} 流式调用失败（{type(e).__name__}: {e}），"
@@ -406,10 +466,13 @@ class LLMClient:
             kwargs["max_tokens"] = cfg["max_tokens"]
         if LLM_INCLUDE_USAGE:
             kwargs["stream_options"] = {"include_usage": True}
+        extra = _thinking_kwargs(cfg, "answer")
+        if extra:
+            kwargs["extra_body"] = extra
 
         client = self._client(cfg)
         try:
-            stream = await client.chat.completions.create(**kwargs)
+            stream = await _create(client.chat.completions.create, kwargs)
         except Exception as e:
             # 少数厂商不认 stream_options，去掉后重试一次；其他异常照常抛出
             if "stream_options" in str(e):
@@ -418,11 +481,31 @@ class LLMClient:
             else:
                 raise
 
-        async for chunk in stream:
-            usage = getattr(chunk, "usage", None)
-            if usage is not None and usage_sink is not None:
-                usage_sink["prompt_tokens"] = getattr(usage, "prompt_tokens", 0) or 0
-                usage_sink["completion_tokens"] = getattr(usage, "completion_tokens", 0) or 0
-            # 流式响应中每个 chunk 都带增量内容，最后一个空
-            if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        try:
+            async for chunk in stream:
+                usage = getattr(chunk, "usage", None)
+                if usage is not None and usage_sink is not None:
+                    usage_sink["prompt_tokens"] = getattr(usage, "prompt_tokens", 0) or 0
+                    usage_sink["completion_tokens"] = getattr(usage, "completion_tokens", 0) or 0
+                # 流式响应中每个 chunk 都带增量内容，最后一个空
+                if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+        finally:
+            # 用户点停止 / 客户端断开 → 生成器被取消（GeneratorExit / CancelledError）。
+            # 这里必须主动关掉上游流：AsyncStream 靠 GC 回收的话，连接晚几秒才断，
+            # 模型服务那边还在继续吐 token（照样计费）。
+            await _close_stream(stream)
+
+
+async def _close_stream(stream: Any) -> None:
+    """尽力关闭上游流（AsyncStream.close 是协程；个别实现同步或没有 close，都兜住）。"""
+    close = getattr(stream, "close", None)
+    if close is None:
+        return
+    try:
+        res = close()
+        if inspect.isawaitable(res):
+            await res
+    except BaseException:
+        # 收尾清理不能盖掉原始异常（取消 / 网络错误）
+        pass
