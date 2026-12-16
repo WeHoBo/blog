@@ -6,6 +6,7 @@ import com.blog.common.dto.Result;
 import com.blog.common.entity.UploadFile;
 import com.blog.common.file.FileStorage;
 import com.blog.common.mapper.UploadFileMapper;
+import com.blog.front.util.FileMagic;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Locale;
 import java.util.Set;
 
@@ -70,6 +73,8 @@ public class UploadController {
         if (contentType != null && !contentType.isBlank() && !contentType.startsWith("image/")) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "请选择受支持的图片文件");
         }
+        // 扩展名与 Content-Type 都是客户端说了算，再按文件头的真实格式核一遍
+        requireRealFormat(ext, file);
         String url = fileStorage.upload(file);
         log.info("头像上传成功: userId={}, ext={}, size={}B, url={}",
                 currentUserId(), ext, file.getSize(), url);
@@ -106,6 +111,8 @@ public class UploadController {
                 && !("pdf".equals(ext) ? "application/pdf".equals(contentType) : contentType.startsWith("image/"))) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "文件类型与扩展名不符");
         }
+        // 魔数校验：扩展名、Content-Type 都可伪造，只有文件头不会说谎
+        requireRealFormat(ext, file);
         String url = fileStorage.upload(file);
         // 记一笔素材库流水。记录失败不影响本次上传结果 —— 图已经存好了，
         // 不能因为一条统计记录把用户的图弄丢。
@@ -150,6 +157,23 @@ public class UploadController {
     @GetMapping("/exts")
     public Result<Set<String>> exts() {
         return Result.ok(ALLOWED_EXT);
+    }
+
+    /**
+     * 按文件头（魔数）判断真实格式，必须与扩展名一致；不一致直接 415。
+     * 只读前 16 字节，不把整个文件读进内存；随后 fileStorage.upload 会重新取流，不影响落盘。
+     */
+    private static void requireRealFormat(String ext, MultipartFile file) {
+        byte[] head;
+        try (InputStream in = file.getInputStream()) {
+            head = in.readNBytes(FileMagic.HEAD_BYTES);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "读取上传文件失败");
+        }
+        if (!FileMagic.matches(ext, head)) {
+            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "文件内容与扩展名不符（只接受真实格式：" + String.join(", ", ALLOWED_EXT) + "）");
+        }
     }
 
     private Long currentUserId() {

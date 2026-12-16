@@ -27,7 +27,7 @@ public class AdminLogController {
      * @param status     可选：1 只看成功 / 0 只看失败。传 null 表示不过滤。
      *                   ⭐「只看失败」是这次扩容的主要用途 —— 越权尝试、越权改别人文章
      *                   都会以失败记录（status=0）留在这里。
-     * @param targetType 可选：article / comment / comment_report / user
+     * @param targetType 可选：article / comment / comment_report / user / ai / apply / category / tag / friend_link / upload
      */
     @GetMapping("/list")
     public Result<Page<Map<String, Object>>> list(

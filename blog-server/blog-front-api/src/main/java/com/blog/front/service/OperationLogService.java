@@ -1,9 +1,13 @@
 package com.blog.front.service;
 
 import com.blog.common.dto.Result;
+import com.blog.common.entity.ApplyQuestion;
 import com.blog.common.entity.Article;
+import com.blog.common.entity.Category;
 import com.blog.common.entity.Comment;
+import com.blog.common.entity.FriendLink;
 import com.blog.common.entity.OperationLog;
+import com.blog.common.entity.Tag;
 import com.blog.common.mapper.OperationLogMapper;
 import com.blog.front.config.ApiAccessLogFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -94,7 +98,49 @@ public class OperationLogService {
             // 用户管理：改角色 = 提权、改密码 = 能冒用别人账号，这两件事必须留痕。
             // 之前这一整类都没进切点，等于「谁在什么时候把自己提成管理员」查不到。
             "execution(* com.blog.front.controller.AdminUserController.update(..)) || " +
-            "execution(* com.blog.front.controller.AdminUserController.delete(..))")
+            "execution(* com.blog.front.controller.AdminUserController.delete(..)) || " +
+            // —— 第 1 组：文章危险动作（2026-12-16 补）—— 强制删除 / 批量删 / 版本恢复 / 导入
+            "execution(* com.blog.front.controller.ArticleController.setFeatured(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.restoreRevision(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.restore(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.batchRestore(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.forceDelete(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.batchForceDelete(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.batchDelete(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.importMd(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.importWord(..)) || " +
+            // —— 第 2 组：AI 模型/设置、申请设置（2026-12-16 补）——
+            "execution(* com.blog.front.controller.AdminAiController.createModel(..)) || " +
+            "execution(* com.blog.front.controller.AdminAiController.updateModel(..)) || " +
+            "execution(* com.blog.front.controller.AdminAiController.deleteModel(..)) || " +
+            "execution(* com.blog.front.controller.AdminAiController.setDefault(..)) || " +
+            "execution(* com.blog.front.controller.AdminAiController.testModel(..)) || " +
+            "execution(* com.blog.front.controller.AdminAiController.updateSetting(..)) || " +
+            "execution(* com.blog.front.controller.AdminApplyController.save(..)) || " +
+            "execution(* com.blog.front.controller.AdminApplyController.delete(..)) || " +
+            "execution(* com.blog.front.controller.AdminApplyController.saveSetting(..)) || " +
+            // —— 第 3 组：分类 / 标签 / 友链 CRUD（2026-12-16 补）——
+            "execution(* com.blog.front.controller.CategoryController.create(..)) || " +
+            "execution(* com.blog.front.controller.CategoryController.update(..)) || " +
+            "execution(* com.blog.front.controller.CategoryController.delete(..)) || " +
+            "execution(* com.blog.front.controller.TagController.create(..)) || " +
+            "execution(* com.blog.front.controller.TagController.update(..)) || " +
+            "execution(* com.blog.front.controller.TagController.delete(..)) || " +
+            "execution(* com.blog.front.controller.FriendLinkController.create(..)) || " +
+            "execution(* com.blog.front.controller.FriendLinkController.update(..)) || " +
+            "execution(* com.blog.front.controller.FriendLinkController.delete(..)) || " +
+            // —— 第 4 组：头像 / 评论举报 / 账号与个人资料（2026-12-16 补）——
+            "execution(* com.blog.front.controller.UploadController.uploadAvatar(..)) || " +
+            "execution(* com.blog.front.controller.CommentController.report(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.sendSms(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.register(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.login(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.loginBySms(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.resetPassword(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.changePassword(..)) || " +
+            "execution(* com.blog.front.controller.AccountController.bindPhone(..)) || " +
+            "execution(* com.blog.front.controller.AuthController.updateProfile(..)) || " +
+            "execution(* com.blog.front.controller.OAuthController.exchange(..))")
     public void writeOperations() {
     }
 
@@ -180,31 +226,108 @@ public class OperationLogService {
         return row;
     }
 
-    private String actionOf(String declaring, String method, String targetType, boolean success) {
-        boolean author = "AuthorController".equals(declaring);
-        boolean userAdmin = "AdminUserController".equals(declaring);
-        boolean comment = "comment".equals(targetType);
-        String action = switch (method) {
-            case "create" -> author ? "作者提交文章" : (comment ? "发表评论" : "新增文章");
-            case "update" -> userAdmin ? "修改用户" : (author ? "作者修改文章" : "修改文章");
-            case "delete" -> userAdmin ? "删除用户" : (comment ? "删除评论" : "删除文章");
-            case "approve" -> "审核通过";
-            case "reject" -> "审核驳回";
-            case "handleReport" -> "处理举报";
-            default -> "其他写操作";
+    String actionOf(String declaring, String method, String targetType, boolean success) {
+        // 先按「类名#方法名」精确匹配：不同控制器的同名方法（save / delete / update）动作完全不同，
+        // 只按方法名猜会把「删除申请题目」写成「删除文章」——错的审计比没有审计更危险。
+        String action = switch (declaring + "#" + method) {
+            // 原有白名单
+            case "ArticleController#create" -> "新增文章";
+            case "ArticleController#update" -> "修改文章";
+            case "ArticleController#delete" -> "删除文章";
+            case "ArticleController#approve" -> "审核通过";
+            case "ArticleController#reject" -> "审核驳回";
+            case "AuthorController#create" -> "作者提交文章";
+            case "AuthorController#update" -> "作者修改文章";
+            case "AuthorController#delete" -> "作者删除文章";
+            case "CommentController#create" -> "发表评论";
+            case "CommentAdminController#delete" -> "删除评论";
+            case "AdminUserController#update" -> "修改用户";
+            case "AdminUserController#delete" -> "删除用户";
+            // 第 1 组：文章危险动作
+            case "ArticleController#setFeatured" -> "设置精品";
+            case "ArticleController#restoreRevision" -> "恢复历史版本";
+            case "ArticleController#restore" -> "恢复文章";
+            case "ArticleController#batchRestore" -> "批量恢复文章";
+            case "ArticleController#forceDelete" -> "彻底删除文章";
+            case "ArticleController#batchForceDelete" -> "批量彻底删除文章";
+            case "ArticleController#batchDelete" -> "批量删除文章";
+            case "ArticleController#importMd" -> "导入 Markdown 文章";
+            case "ArticleController#importWord" -> "导入 Word 文章";
+            // 第 2 组：AI 模型 / 设置、申请设置
+            case "AdminAiController#createModel" -> "新增 AI 模型";
+            case "AdminAiController#updateModel" -> "修改 AI 模型";
+            case "AdminAiController#deleteModel" -> "删除 AI 模型";
+            case "AdminAiController#setDefault" -> "设为默认 AI 模型";
+            case "AdminAiController#testModel" -> "测试 AI 模型";
+            case "AdminAiController#updateSetting" -> "保存 AI 设置";
+            case "AdminApplyController#save" -> "新增/修改申请题目";
+            case "AdminApplyController#delete" -> "删除申请题目";
+            case "AdminApplyController#saveSetting" -> "保存申请设置";
+            // 第 3 组：分类 / 标签 / 友链
+            case "CategoryController#create" -> "新增分类";
+            case "CategoryController#update" -> "修改分类";
+            case "CategoryController#delete" -> "删除分类";
+            case "TagController#create" -> "新增标签";
+            case "TagController#update" -> "修改标签";
+            case "TagController#delete" -> "删除标签";
+            case "FriendLinkController#create" -> "新增友链";
+            case "FriendLinkController#update" -> "修改友链";
+            case "FriendLinkController#delete" -> "删除友链";
+            // 第 4 组：头像 / 评论举报 / 账号与个人资料
+            case "UploadController#uploadAvatar" -> "上传头像";
+            case "CommentController#report" -> "举报评论";
+            case "AccountController#sendSms" -> "发送短信验证码";
+            case "AccountController#register" -> "用户注册";
+            case "AccountController#login" -> "密码登录";
+            case "AccountController#loginBySms" -> "验证码登录";
+            case "AccountController#resetPassword" -> "重置密码";
+            case "AccountController#changePassword" -> "修改密码";
+            case "AccountController#bindPhone" -> "绑定手机号";
+            case "AuthController#updateProfile" -> "修改个人资料";
+            case "OAuthController#exchange" -> "第三方登录";
+            default -> {
+                // 新增切点但忘了写动作名时，至少落到可读的通用名，不绝写错类
+                if ("CommentAdminController".equals(declaring) && "handleReport".equals(method)) {
+                    yield "处理举报";
+                }
+                yield "其他写操作";
+            }
         };
         // 失败时在动作后面标一下，后台列表一眼能看出来
         return success ? action : action + "（失败）";
     }
 
-    private String targetTypeOf(String declaring, String method) {
+    String targetTypeOf(String declaring, String method) {
         // 用户管理必须单独归一类：混进 article 的话，审计表会写成「删除文章 target_id=8」，
         // 而实际删的是一个用户 —— 错的审计比没有审计更危险。
         if ("AdminUserController".equals(declaring)) {
             return "user";
         }
         if ("CommentController".equals(declaring) || "CommentAdminController".equals(declaring)) {
-            return "handleReport".equals(method) ? "comment_report" : "comment";
+            // 举报（用户提交 / 管理员处理）归 comment_report；其它评论动作归 comment
+            return ("handleReport".equals(method) || "report".equals(method)) ? "comment_report" : "comment";
+        }
+        if ("AdminAiController".equals(declaring)) {
+            return "ai";
+        }
+        if ("AdminApplyController".equals(declaring)) {
+            return "apply";
+        }
+        if ("CategoryController".equals(declaring)) {
+            return "category";
+        }
+        if ("TagController".equals(declaring)) {
+            return "tag";
+        }
+        if ("FriendLinkController".equals(declaring)) {
+            return "friend_link";
+        }
+        if ("UploadController".equals(declaring)) {
+            return "upload";
+        }
+        if ("AccountController".equals(declaring) || "AuthController".equals(declaring)
+                || "OAuthController".equals(declaring)) {
+            return "user";
         }
         return "article";
     }
@@ -220,6 +343,18 @@ public class OperationLogService {
             }
             if (r.getData() instanceof Comment comment) {
                 return comment.getId();
+            }
+            if (r.getData() instanceof Category category) {
+                return category.getId();
+            }
+            if (r.getData() instanceof Tag tag) {
+                return tag.getId();
+            }
+            if (r.getData() instanceof FriendLink link) {
+                return link.getId();
+            }
+            if (r.getData() instanceof ApplyQuestion question) {
+                return question.getId();
             }
         }
         for (Object arg : args) {
