@@ -11,8 +11,8 @@ export default <Config>{
   theme: {
     extend: {
       colors: {
-        // 主题色：由 🎨 滑块控制色相，但饱和度整体压到 44%，
-        // 避免出现「高饱和亮蓝按钮」那种互联网后台感。
+        // 主题色：由 🎨 滑块控制色相，饱和度/明度在 main.css（--ps / --pl）。
+        // 2026-12-16 晴岚主风格：橙色主按钮，饱和度提到能看出「橙」但不荧光（68%）。
         primary: {
           50: 'hsl(var(--ph) var(--ps) 96%)',
           100: 'hsl(var(--ph) var(--ps) 92%)',
@@ -25,29 +25,29 @@ export default <Config>{
           800: 'hsl(var(--ph) var(--ps) 28%)',
           900: 'hsl(var(--ph) var(--ps) 21%)'
         },
-        // 把 gray 整体替换为「纸与墨」的暖中性色。
-        // 全站已有大量 text-gray-500 / dark:bg-gray-800，改这一处即可整体去冷色，
-        // 不需要逐组件覆盖，也不需要用 !important 硬盖。
+        // 冷中性灰（2026-12-16 晴岚主风格，替换原来偏暖的纸色灰）：
+        // 蓝调一点点，白卡 + 浅蓝灰页面的层次靠明度差，而不是暖黄。
+        // 改这一处全站 text-gray-* / border-gray-* / dark:bg-gray-* 一起换。
         gray: {
-          50: 'hsl(38 30% 94%)',
-          100: 'hsl(37 26% 89%)',
-          200: 'hsl(36 21% 84%)',
-          300: 'hsl(34 16% 73%)',
-          400: 'hsl(33 10% 55%)',
-          500: 'hsl(32 9% 43%)',
-          600: 'hsl(30 8% 34%)',
-          700: 'hsl(29 8% 24%)',
-          800: 'hsl(28 9% 15%)',
-          900: 'hsl(26 10% 9%)'
+          50: 'hsl(214 33% 98%)',
+          100: 'hsl(216 28% 96%)',
+          200: 'hsl(216 22% 91%)',
+          300: 'hsl(215 16% 84%)',
+          400: 'hsl(216 12% 60%)',
+          500: 'hsl(218 13% 44%)',
+          600: 'hsl(219 16% 33%)',
+          700: 'hsl(221 20% 23%)',
+          800: 'hsl(223 26% 15%)',
+          900: 'hsl(224 32% 10%)'
         },
-        // 纸面底色：页面比卡片深一点点，形成「纸叠着纸」的层次
+        // 页面/面板底色（保留 paper 名字，旧类名不用改）
         paper: {
-          DEFAULT: 'hsl(38 30% 94%)',
-          deep: 'hsl(37 26% 89%)'
+          DEFAULT: 'hsl(214 33% 98%)',
+          deep: 'hsl(216 28% 96%)'
         },
         ink: {
-          DEFAULT: 'hsl(26 12% 14%)',
-          soft: 'hsl(28 9% 30%)'
+          DEFAULT: 'hsl(222 30% 15%)',
+          soft: 'hsl(219 16% 33%)'
         }
       },
       fontFamily: {
@@ -55,8 +55,8 @@ export default <Config>{
         serif: ['Georgia', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'STSong', 'SimSun', 'serif']
       },
       boxShadow: {
-        // 暖调、极轻的投影，替代默认偏冷的 shadow-md
-        paper: '0 1px 2px rgba(74, 59, 42, 0.04), 0 8px 24px -16px rgba(74, 59, 42, 0.18)',
+        // 冷调、极轻的投影（原暖棕调投影换成蓝黑透明）
+        paper: '0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -16px rgba(15, 23, 42, 0.18)',
         'paper-dark': '0 1px 2px rgba(0, 0, 0, 0.3)'
       }
     }

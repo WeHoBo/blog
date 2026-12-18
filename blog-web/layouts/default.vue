@@ -1,11 +1,12 @@
 ﻿<template>
   <div class="min-h-screen flex flex-col relative" :class="{ 'edition-shell': reference, 'edition-side-shell': rail }">
-    <WallpaperLayer v-if="visible && (mode !== 'banner' || (homeBanner && currentSkin.layout !== 'platform'))" />
+    <!-- 晴岚（studio）首页自带蓝天横幅：横幅模式下不再叠一层站点壁纸，避免「背景一张图 + 卡片里又一张图」 -->
+    <WallpaperLayer v-if="visible && (mode !== 'banner' || (homeBanner && currentSkin.layout !== 'platform' && !studio))" />
     <!-- 阅读进度条：用主题色，但只占 2px，不抢视觉 -->
     <div class="fixed top-0 left-0 z-50 h-0.5 bg-primary-600 transition-all" :style="{ width: progress + '%' }"></div>
     <div class="editorial relative z-10 flex flex-col flex-1">
       <Header />
-      <main id="site-main" class="flex-1 px-4" :class="{ 'home-banner': homeBanner && !reference }">
+      <main id="site-main" class="flex-1 px-4" :class="{ 'home-banner': homeBanner && !reference && !studio, 'studio-bleed': homeBanner && studio }">
         <slot />
       </main>
       <Footer />
@@ -40,7 +41,7 @@ const homeBanner = computed(() => route.path === '/' && route.query.view !== 'ar
    在这里再写一遍会把它覆盖掉（刷新页面就回不去用户手动调过的色）。
    色相由用户切换风格那一刻同步（Header 的 chooseSkin），这是唯一入口。
    --------------------------------------------------------------- */
-const { current: currentSkin, reference, rail } = useReferenceShell()
+const { current: currentSkin, reference, studio, rail } = useReferenceShell()
 
 const progress = ref(0)
 const showTopBtn = ref(false)

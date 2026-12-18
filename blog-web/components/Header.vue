@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <!-- 顶栏用白色半透明 + 模糊，而不是纸色（bg-gray-50/85）：
        默认风格底下是天空渐变，压一层暖纸色会把天染成土黄。
        bg-white/60 在天和草地上都是「一层薄玻璃」，和页面里的毛玻璃面板同一种材质。 -->
@@ -37,7 +37,7 @@
       <!-- Search -->
       <div class="site-search flex-1 max-w-md hidden sm:block mx-2">
         <div ref="searchWrap" class="relative">
-          <input ref="searchInput" v-model="searchText" @keydown="onSearchKeydown" @focus="onSearchFocus" placeholder="搜索文章、标签、分类" class="w-full pl-9 pr-14 py-1.5 rounded-full border border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 text-sm focus:border-primary-500 dark:focus:border-primary-500 focus:outline-none transition" />
+          <input ref="searchInput" v-model="searchText" @keydown="onSearchKeydown" @focus="onSearchFocus" placeholder="搜索文章..." class="w-full pl-9 pr-14 py-1.5 rounded-full border border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 text-sm focus:border-primary-500 dark:focus:border-primary-500 focus:outline-none transition" />
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
           </span>
@@ -148,7 +148,7 @@
       <NuxtLink to="/tags" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">标签</NuxtLink>
       <NuxtLink v-if="authStore.isLoggedIn" to="/profile" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">个人主页</NuxtLink>
       <div class="px-3 py-2">
-        <input v-model="searchText" @keydown="onSearchKeydown" placeholder="搜索标题、摘要、标签、分类" class="w-full px-3 py-1.5 rounded-full border text-sm dark:bg-gray-800 dark:border-gray-600 focus:outline-none" />
+        <input v-model="searchText" @keydown="onSearchKeydown" placeholder="搜索文章..." class="w-full px-3 py-1.5 rounded-full border text-sm dark:bg-gray-800 dark:border-gray-600 focus:outline-none" />
       </div>
     </div>
 
@@ -183,7 +183,7 @@
                   </span>
                   <span class="text-xs text-gray-400">{{ currentSkin.name }}</span>
                 </div>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-2 gap-2">
                   <button
                     v-for="s in SKINS"
                     :key="s.id"
@@ -405,10 +405,10 @@ onUnmounted(() => {
 /** 顶栏导航项：只有这 5 个，写死比从 categoryTree 推更可控 */
 const NAV = [
   { to: '/', label: '首页' },
-  { to: '/about', label: '关于' },
-  { to: '/archive', label: '归档' },
   { to: '/categories', label: '分类' },
-  { to: '/tags', label: '标签' }
+  { to: '/tags', label: '标签' },
+  { to: '/archive', label: '归档' },
+  { to: '/about', label: '关于我' }
 ]
 const navItems = computed(() => reference.value
   ? [NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)]
@@ -476,7 +476,12 @@ const { skin, current: currentSkin, setSkin } = useSkin()
 const skinDescription = computed(() => {
   const layout = currentSkin.value.layout
   if (isReferenceLayout(layout) || (mode.value !== 'none' && source.value !== 'site')) return currentSkin.value.desc
-  return { classic: '三栏布局 · 分类、精品与最新文章', sidebar: '侧栏导航与文章统计', mint: '圆角文章卡片与发布日历' }[layout]
+  return {
+    studio: '顶部导航 · 晨曦横幅 · 精选封面卡与热力图',
+    classic: '三栏布局 · 分类、精品与最新文章',
+    sidebar: '侧栏导航与文章统计',
+    mint: '圆角文章卡片与发布日历'
+  }[layout]
 })
 
 /**

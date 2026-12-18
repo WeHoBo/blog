@@ -55,12 +55,12 @@ check('内圆角 = 卡片圆角 − 4px，且随 mint/sky 大圆角联动', () =
 
 console.log('\n透明描边 / 深色层次')
 
-check('内容卡边框用半透明墨线', () => {
-  must(css, 'border-color: rgba(20, 16, 12, .07)', '浅色下白边在白卡上等于没边')
+check('内容卡边框用半透明蓝黑细线', () => {
+  must(css, 'border-color: rgba(15, 23, 42, .08)', '浅色下白边在白卡上等于没边（2026-12-16 换成冷色细线）')
 })
 
 check('深色内容卡是实色 surface-2，不再是 66% 半透明', () => {
-  must(css, '--surface-2: hsl(28 10% 12%)', '深色第二层表面')
+  must(css, '--surface-2: hsl(222 20% 12%)', '深色第二层表面（冷调）')
   must(css, '.dark .glass-solid {\n  background-color: var(--surface-2);', '内容卡用实色拉开与页面的层次')
   mustNot(css, '.dark .glass,\n.dark .glass-solid {\n  background-color: rgba(31, 29, 26, .66)', '旧的合并规则会把卡片也变半透明')
 })
@@ -201,6 +201,94 @@ check('代码块工具条：复制 / 行号 / 换行（MarkdownRenderer 增强�
   must(md, "lineBtn.textContent = '行号'")
   must(md, "wrapBtn.textContent = '换行'")
   must(md, 'code-action-btn')
+})
+
+console.log('\n晴岚主风格（2026-12-19 定稿：顶部导航 + 学习统计热力图）')
+
+check('默认皮肤是 studio，皮肤只保留 4 套（晴岚 / 拾光手记 / 山岚书架 / 暖纸）', () => {
+  const skin = norm(read('composables/useSkin.ts'))
+  must(skin, "export const DEFAULT_SKIN: SkinId = 'studio'")
+  const kept = ["id: 'studio'", "id: 'journal'", "id: 'alpine'", "id: 'paper'"]
+  for (const k of kept) must(skin, k, `缺少保留的皮肤 ${k}`)
+  for (const gone of ['sidebar', 'mint', 'sky', 'platform', 'album']) {
+    mustNot(skin, `id: '${gone}'`, `已删除的皮肤 ${gone} 不应再出现`)
+  }
+  const shell = norm(read('composables/useReferenceShell.ts'))
+  must(shell, "const rail = computed(() => current.value.layout === 'platform' || current.value.layout === 'album')", '晴岚走顶部导航，不能再进左竖栏壳')
+  mustNot(shell, "|| studio.value", 'studio 不再走 rail')
+})
+
+check('橙色主色 + 冷白页面底色，色相滑块同步', () => {
+  must(css, '--ps: 68%;', '饱和度（橙色主按钮）')
+  must(css, '--pl: 48%;', '明度')
+  must(css, '--page-bg: hsl(214 33% 98%);', '冷白页面底')
+  must(css, 'hsl(0 68% 50%) 0%', '色相滑块渐变必须与主题同饱和/明度')
+  must(css, 'hsl(360 68% 50%) 100%')
+  const tw = norm(read('tailwind.config.ts'))
+  must(tw, "500: 'hsl(218 13% 44%)'", 'gray 换成冷中性灰')
+})
+
+check('晴岚导航：顶部常驻 + 当前项橙色短横线 + 下滚长胶囊（Header 自带 pill 状态机）', () => {
+  must(css, "html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page'] {", '当前项橙色文字')
+  must(css, "html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page']::after {", '底部短横线')
+  must(css, "html[data-skin='studio'] .site-navigation .site-nav-links .nav-pill { display: none; }", '晴岚不用墨色胶囊')
+  const header = norm(read('components/Header.vue'))
+  must(header, "{ to: '/about', label: '关于我' }", '导航按参考稿叫「关于我」')
+  must(header, "const pill = computed(() => scrolled.value && !rail.value && !mobileOpen.value)", '下滚收长胶囊的开关')
+  must(header, "rounded-full", '胶囊态圆角')
+  must(header, "w-[calc(100%_-_1rem)]", '胶囊左右留白')
+  const layout = norm(read('layouts/default.vue'))
+  must(layout, "'home-banner': homeBanner && !reference && !studio", '晴岚自带横幅，不能再顶出 280px 壁纸留白')
+  must(layout, "currentSkin.layout !== 'platform' && !studio", '晴岚首页横幅模式下不叠站点壁纸')
+})
+
+check('首页 studio 分支 + HomeStudio：山景横幅 / 五格统计 / 精选三卡 / 学习统计热力图', () => {
+  const idx = norm(read('pages/index.vue'))
+  must(idx, "v-else-if=\"layoutFamily === 'studio'\"", '首页要有 studio 分支')
+  must(idx, '<HomeStudio')
+  must(idx, 'v-bind="filterResultProps"', '筛选态复用结果组件')
+  const home = norm(read('components/home/HomeStudio.vue'))
+  must(home, '保持好奇，持续探索。')
+  must(home, '用代码记录成长，用文字观察世界。')
+  must(home, '精选文章')
+  must(home, '最近更新')
+  must(home, '热门标签')
+  must(home, '学习统计')
+  must(home, '/article/contribution?month=', '热力图复用既有月度贡献接口')
+  must(home, 'st-heat__cell', 'GitHub 风格 16 周热力图')
+  must(home, 'grid-template-columns: repeat(5, minmax(0, 1fr))', '五格统计')
+  must(home, 'grid-template-columns: repeat(3, minmax(0, 1fr))', '精选三张封面卡')
+})
+
+check('晴岚横幅接入全站壁纸系统 + 水波纹（2026-12-19 修复）', () => {
+  const skin = norm(read('composables/useSkin.ts'))
+  const home = norm(read('components/home/HomeStudio.vue'))
+  // studio 定义段里必须有 wallpaper，否则 useWallpaper.source 恒为 'none'（外观设置背景来源与模式全灰、无波浪）
+  const studioAt = skin.indexOf("id: 'studio'")
+  must(skin, 'wallpaper: {', 'studio 皮肤缺 wallpaper 字段 → 壁纸系统不生效')
+  const wallpaperAt = skin.indexOf("id: 'studio'") >= 0 ? skin.indexOf('wallpaper: {', studioAt) : -1
+  const nextSkinAt = skin.indexOf("id: 'journal'", studioAt)
+  if (!(studioAt >= 0 && wallpaperAt > studioAt && (nextSkinAt < 0 || wallpaperAt < nextSkinAt))) {
+    throw new Error('wallpaper 必须写在 studio 皮肤定义内')
+  }
+  must(home, '<WallpaperArtwork v-if="visible" :skin="currentSkin" :image="siteImage" @image-error="markImageFailed" />', '横幅底图复用全站壁纸组件')
+  must(home, 'const { visible, bannerVisible, wave, siteImage, markImageFailed } = useWallpaper()', '横幅读取壁纸状态')
+  must(home, '<BannerWaves v-if="wave && bannerVisible" />', '横幅要挂水波纹并受波浪开关控制')
+  must(home, 'class="st-hero__scrim"', '站长图/渐变上叠可读性遮罩')
+  must(home, '<div v-if="!siteImage" class="st-hero__sky">', '无站长图时保留自绘山景')
+})
+
+check('晴岚横幅通栏：占满顶部整屏宽（不是居中卡片的一部分）', () => {
+  const layout = norm(read('layouts/default.vue'))
+  const home = norm(read('components/home/HomeStudio.vue'))
+  must(layout, "'studio-bleed': homeBanner && studio", '晴岚首页主区要去掉水平内边距')
+  must(css, '#site-main.studio-bleed { padding-top: 4rem; padding-left: 0; padding-right: 0; overflow-x: clip; }', '通栏主区规则：顶到导航下沿 + 去掉左右内边距 + 裁掉 100vw 溢出')
+  must(home, 'width: 100vw;', '横幅宽度铺满视口')
+  must(home, 'margin-left: calc(50% - 50vw);', '横幅向左溢出到屏幕边缘')
+  must(home, 'margin-right: calc(50% - 50vw);', '横幅向右溢出到屏幕边缘')
+  must(home, 'margin-top: -1rem;', '抵消 .st-home 顶部内边距，贴住导航栏下沿')
+  mustNot(home, 'border-radius: 1.35rem;', '通栏横幅不应再是大圆角卡片')
+  must(home, 'min-height: clamp(240px, 20vw, 360px);', '通栏横幅高度随视口放宽')
 })
 
 if (failed) {

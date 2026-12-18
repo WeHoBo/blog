@@ -6,7 +6,7 @@ import { useWallpaper } from '../useWallpaper'
 afterEach(() => vi.unstubAllGlobals())
 
 it('applies the same display mode after switching between skin, site image and plain paper', () => {
-  const current = ref(skinOf('mint'))
+  const current = ref(skinOf('journal'))
   vi.stubGlobal('useSkin', () => ({ current }))
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('useCookie', () => ref(null))
@@ -35,13 +35,13 @@ it('applies the same display mode after switching between skin, site image and p
   expect(wallpaper.source.value).toBe('none')
   expect(wallpaper.bannerVisible.value).toBe(false)
 
-  current.value = skinOf('sky')
+  current.value = skinOf('alpine')
   expect(wallpaper.source.value).toBe('skin')
   expect(wallpaper.bannerVisible.value).toBe(true)
 })
 
 it('keeps a manual skin background, retries a failed station image and restores the last visible mode', () => {
-  vi.stubGlobal('useSkin', () => ({ current: ref(skinOf('mint')) }))
+  vi.stubGlobal('useSkin', () => ({ current: ref(skinOf('journal')) }))
   vi.stubGlobal('computed', computed)
   vi.stubGlobal('useCookie', () => ref(null))
   vi.stubGlobal('useState', (_key: string, initial: () => unknown) => ref(initial()))

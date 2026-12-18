@@ -11,10 +11,10 @@
  */
 
 export type ReferenceLayout = 'platform' | 'journal' | 'alpine' | 'album'
-export type SkinId = 'default' | 'paper' | 'sidebar' | 'mint' | 'sky' | ReferenceLayout
+export type SkinId = 'studio' | 'paper' | 'sidebar' | 'mint' | 'sky' | ReferenceLayout
 
 /** 首页布局族：皮肤只负责挑一个，具体样式在各自的组件里 */
-export type SkinLayout = 'classic' | 'sidebar' | 'mint' | ReferenceLayout
+export type SkinLayout = 'studio' | 'classic' | 'sidebar' | 'mint' | ReferenceLayout
 
 export function isReferenceLayout(layout: SkinLayout): layout is ReferenceLayout {
   return layout === 'platform' || layout === 'journal' || layout === 'alpine' || layout === 'album'
@@ -42,75 +42,22 @@ export interface SkinDef {
 
 export const SKINS: SkinDef[] = [
   {
-    id: 'default',
-    name: '青野',
-    // 2026-11-24 起「默认」就是这个样子：蓝天草地底 + 毛玻璃面板，三栏结构不变
-    desc: '默认：天空草地底、毛玻璃面板，三栏（左分类 / 中精品 / 右最新）',
-    layout: 'classic',
-    // 色相仍是陶土 22：设计稿里背景是蓝天，但强调色（「精选」前那道竖线、
-    // 日期、阅读全文）都是暖褐 —— 蓝底配陶土是这张稿子本身的搭配，别跟着背景改成蓝。
+    id: 'studio',
+    name: '晴岚',
+    // 2026-12-16 起「默认」就是这套：顶部导航（下滚收成长胶囊）+ 晨曦山景横幅 + 五格统计
+    // + 精选封面卡 + 右栏标签/学习统计热力图。旧 id `default`（青野）已退役，老 cookie 自动落回这里。
+    desc: '默认：顶部导航、晨曦山景横幅与统计条、精选封面卡与学习统计热力图',
+    layout: 'studio',
+    // 橙色主按钮：色相 22 的橙，配合冷白底（饱和度见 main.css --ps）
     hue: 22,
-    swatch: 'linear-gradient(180deg,#C6E0F6 0%,#E4EFF9 55%,#DCEBCB 100%)',
-    accent: '#8A6350',
+    swatch: 'linear-gradient(150deg,#9CC8F2 0%,#E4F0FC 52%,#FFFFFF 100%)',
+    accent: '#D4601F',
+    // 晨昏山景渐变：外观面板「页面背景」的跟随皮肤 / 使用站长图 / 隐藏、横幅 / 全屏 / 覆盖
+    // 以及波浪开关都靠这份 wallpaper 生效（没有它 → 背景来源直接是 none，设置项全灰）。
     wallpaper: {
-      gradient: 'radial-gradient(ellipse at 20% 8%, #F3F8F9 0%, transparent 42%), linear-gradient(170deg, #9EC6E4, #D9EBEE 55%, #B7D0A2)',
-      darkGradient: 'linear-gradient(166deg, #203143, #263532 65%, #2E3D2D)',
+      gradient: 'linear-gradient(180deg, #a9c6e8 0%, #c9dcf0 38%, #eadbe0 68%, #f6ece6 100%)',
+      darkGradient: 'linear-gradient(180deg, #12213a 0%, #1a2c48 45%, #2a2e45 72%, #101a2c 100%)',
     },
-  },
-  {
-    id: 'paper',
-    name: '暖纸',
-    // 旧的默认外观，原样保留：纯纸面、没有背景图。想安静读书时用这套。
-    desc: '纯暖纸底、无背景图，最安静的一套',
-    layout: 'classic',
-    hue: 22,
-    swatch: 'linear-gradient(135deg,#F7F2E8,#EFE7D8)',
-    accent: '#8A6350',
-  },
-  {
-    id: 'sidebar',
-    name: '侧栏',
-    desc: '导航收进左竖栏，首屏给一句欢迎和四张统计卡',
-    layout: 'sidebar',
-    hue: 202,
-    swatch: 'linear-gradient(180deg,#CFE4F7,#E8F0DA)',
-    accent: '#3E6E9B',
-    wallpaper: {
-      gradient: 'linear-gradient(118deg, #B4CBC5, #E3E8D9 49%, #C0CDD7)',
-      darkGradient: 'linear-gradient(118deg, #273C3A, #30372D 49%, #25313C)',
-    },
-  },
-  {
-    id: 'mint',
-    name: '薄荷',
-    desc: '浅绿底、大圆角卡片、左侧竖栏 + 日历',
-    layout: 'mint',
-    hue: 152,
-    swatch: 'linear-gradient(135deg,#EAF6EF,#D8EFE2)',
-    accent: '#3F8F63',
-    wallpaper: {
-      gradient: 'radial-gradient(ellipse at 22% 22%, #E2F4D9, transparent 52%), linear-gradient(145deg, #A8D8BF, #D7EDE2 55%, #AED5C6)',
-      darkGradient: 'linear-gradient(145deg, #203D30, #263C36 55%, #1D3031)',
-    },
-  },
-  {
-    id: 'sky',
-    name: '晴空',
-    desc: '与薄荷共用日历版式，搭配晴蓝渐变与蓝色强调',
-    layout: 'mint',
-    hue: 206,
-    swatch: 'linear-gradient(180deg,#CDE6FA,#EAF3FB)',
-    accent: '#4A7FB5',
-    wallpaper: {
-      gradient: 'radial-gradient(ellipse at 78% 32%, #F1F5FF, transparent 45%), linear-gradient(162deg, #8CBCE4, #C4DEF0 52%, #DADEF7)',
-      darkGradient: 'linear-gradient(162deg, #203953, #29394B 52%, #323345)',
-    },
-  },
-  {
-    id: 'platform', name: '晴日站台', layout: 'platform', hue: 28,
-    desc: '左侧导航、车站横幅与四格统计，下方并排展示近期文章和分类。',
-    swatch: 'linear-gradient(155deg,#b7d8ed 15%,#f1ebd9 78%,#ced6b4)', accent: '#935522',
-    wallpaper: { gradient: 'linear-gradient(160deg,#a8d0e9,#f6ead4)', darkGradient: 'linear-gradient(160deg,#273845,#342e26)', image: '/images/skins/meadow.webp' },
   },
   {
     id: 'journal', name: '拾光手记', layout: 'journal', hue: 24,
@@ -125,14 +72,17 @@ export const SKINS: SkinDef[] = [
     wallpaper: { gradient: 'linear-gradient(155deg,#b4cde7,#e2e3f3 58%,#c5cce4)', darkGradient: 'linear-gradient(155deg,#263342,#302d42 58%,#293340)' },
   },
   {
-    id: 'album', name: '原野相册', layout: 'album', hue: 77,
-    desc: '左侧导航、叠放明信片和月历。进入文章列表后可在双列宽封面与列表间切换。',
-    swatch: 'linear-gradient(150deg,#c0d7e8,#f4efdf 60%,#ccd5ac)', accent: '#747c4a',
-    wallpaper: { gradient: 'linear-gradient(160deg,#accfe3,#f1e9d6 65%,#c5ceac)', darkGradient: 'linear-gradient(160deg,#283a45,#323329 70%,#2c382d)', image: '/images/skins/meadow.webp' },
+    id: 'paper',
+    name: '暖纸',
+    desc: '纯暖纸底、无背景图，最安静的一套（三栏：左分类 / 中精品 / 右最新）',
+    layout: 'classic',
+    hue: 22,
+    swatch: 'linear-gradient(135deg,#F7F2E8,#EFE7D8)',
+    accent: '#8A6350',
   },
 ]
 
-export const DEFAULT_SKIN: SkinId = 'default'
+export const DEFAULT_SKIN: SkinId = 'studio'
 
 const VALID = new Set<string>(SKINS.map((s) => s.id))
 

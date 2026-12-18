@@ -80,7 +80,7 @@ const date = computed(() => (props.article.publishAt || props.article.createTime
 [data-card-variant=grid] .story-copy { padding: .68rem .65rem .55rem; }
 [data-card-variant=grid] .story-summary { margin-bottom: .65rem; }
 [data-card-variant=grid] .story-foot { margin-top: auto; }
-.photo-date { position: absolute; top: .55rem; left: .55rem; padding: .2rem .45rem; background: rgba(255,253,249,.94); color: #443b33; border-radius: .4rem; font-size: .7rem; }
+.photo-date { position: absolute; top: .55rem; left: .55rem; padding: .2rem .45rem; background: rgba(255,255,255,.94); color: #1e293b; border-radius: .4rem; font-size: .7rem; }
 @media (hover:hover) { .edition-story:hover .story-title { color: var(--edition-accent); text-decoration: underline; text-underline-offset: .16em; } }
 @media(max-width:520px) {
   [data-card-variant=row] { gap: .7rem; }

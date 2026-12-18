@@ -61,6 +61,8 @@ const DEFAULT_FILES = [
   'components/home/FilterResults.vue',
   'components/home/SkinSidebar.vue',
   'components/home/SkinMint.vue',
+  // 2026-12-16 新主风格「晴岚」首页
+  'components/home/HomeStudio.vue',
   // 2026-11-24 第四轮（四套参考版式 + 缩略图选择器）。
   // 这几个是 codex 新建的，之前不在清单里 → 跑 check-sfc 报「全部通过」其实没检查过。
   'composables/useReferenceShell.ts',

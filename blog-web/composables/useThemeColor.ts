@@ -13,7 +13,7 @@
  */
 
 export const HUE_KEY = 'blog-hue'
-/** 22 ≈ 陶土/赤陶，与 main.css 里 `--ph: 22` 必须一致 */
+/** 22 ≈ 橙（晴岚主风格的主按钮色），与 main.css 里 `--ph: 22` 必须一致 */
 export const DEFAULT_HUE = 22
 export const MIN_HUE = 0
 export const MAX_HUE = 360

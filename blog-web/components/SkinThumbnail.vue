@@ -29,13 +29,13 @@ defineProps<{ skin: SkinDef; image: string; plain: boolean; dark: boolean }>()
 .cards i { position: relative; }
 .cards i::after { content: ''; position: absolute; left: 12%; top: 23%; width: 68%; height: 1px; background: var(--stroke); box-shadow: 0 3px var(--stroke); }
 .statistics { display: none; }
-[data-layout='platform'] .sketch, [data-layout='sidebar'] .sketch,
+[data-layout='studio'] .sketch, [data-layout='platform'] .sketch, [data-layout='sidebar'] .sketch,
 [data-layout='mint'] .sketch, [data-layout='album'] .sketch { grid-template: 42% 1fr / 15% 1fr; }
-:is([data-layout='platform'],[data-layout='sidebar'],[data-layout='mint'],[data-layout='album']) .nav-strip { grid-row: 1 / -1; border-top: 2px solid var(--accent); }
-:is([data-layout='platform'],[data-layout='sidebar']) .sketch { grid-template-rows: 36% 15% 1fr; }
-:is([data-layout='platform'],[data-layout='sidebar']) .statistics { display: grid; grid-template-columns: repeat(4,1fr); }
-:is([data-layout='platform'],[data-layout='sidebar'],[data-layout='mint']) .cards { grid-template-columns: 2fr 1fr; }
-:is([data-layout='platform'],[data-layout='sidebar'],[data-layout='mint'],[data-layout='album']) .cards i:last-child { display: none; }
+:is([data-layout='studio'],[data-layout='platform'],[data-layout='sidebar'],[data-layout='mint'],[data-layout='album']) .nav-strip { grid-row: 1 / -1; border-top: 2px solid var(--accent); }
+:is([data-layout='studio'],[data-layout='platform'],[data-layout='sidebar']) .sketch { grid-template-rows: 36% 15% 1fr; }
+:is([data-layout='studio'],[data-layout='platform'],[data-layout='sidebar']) .statistics { display: grid; grid-template-columns: repeat(4,1fr); }
+:is([data-layout='studio'],[data-layout='platform'],[data-layout='sidebar'],[data-layout='mint']) .cards { grid-template-columns: 2fr 1fr; }
+:is([data-layout='studio'],[data-layout='platform'],[data-layout='sidebar'],[data-layout='mint'],[data-layout='album']) .cards i:last-child { display: none; }
 :is([data-layout='album'],[data-layout='journal']) .masthead i:nth-child(2) { position: absolute; inset: 4% 10% 3% auto; width: 21%; border: 2px solid #fff9f1; border-bottom-width: 3px; transform: rotate(7deg); background: url('/images/skins/postcard.webp') center / cover; }
 [data-layout='album'] .cards { grid-template-columns: 1fr 1fr; }
 [data-layout='album'] .cards i { background: linear-gradient(to bottom,#a9bda4 0 47%,var(--panel) 47%); }

@@ -7,75 +7,70 @@
 
 html {
   scroll-behavior: smooth;
-  /* 主题色相：22 ≈ 陶土/赤陶。
-     色相由用户通过「外观设置 → 主题色」调整（useThemeColor），饱和/明度**锁死**。
-     这两个值决定了「鲜艳」还是「柔和」，所以刻意压得很低：
-       26% 饱和 —— 高饱和（原先 44%）在绿/青几个色相上会直接变成荧光色；
-       40% 明度 —— 比原先 46% 再压一档，出来是带灰调的陶土，而不是糖果色。
-     注意：Tailwind 的 primary-50…900 也是从 --ps 派生的（见 tailwind.config.ts），
-     改这一处整站所有主题色（链接、按钮、标签、目录高亮）同步变柔和。 */
+  /* 主题色相：22 ≈ 橙（2026-12-16 晴岚主风格，替换原陶土 26%/40% 的低饱和体系）。
+     色相仍由用户通过「外观设置 → 主题色」调整（useThemeColor），但饱和/明度锁死：
+       68% 饱和 —— 足以让主按钮读成「橙」，又不至于在绿/青几个色相上变成荧光色；
+       48% 明度 —— 比设计稿的橙再压一档，白字按钮和浅底橙字都稳。
+     Tailwind 的 primary-50…900 从 --ps 派生（见 tailwind.config.ts），
+     改这一处整站所有主题色（链接、按钮、标签、目录高亮）同步。 */
   --ph: 22;
-  --ps: 26%;
-  --pl: 40%;
+  --ps: 68%;
+  --pl: 48%;
   --primary: hsl(var(--ph), var(--ps), var(--pl));
-  --primary-light: hsl(var(--ph), var(--ps), 93%);
-  /* 浅色页面上作文字色用（比 --primary 再深一点，保证对比度） */
-  --primary-dark: hsl(var(--ph), var(--ps), 33%);
+  --primary-light: hsl(var(--ph), var(--ps), 94%);
+  /* 浅色页面上作文字色用（比 --primary 更深，白底对比度 > 4.5） */
+  --primary-dark: hsl(var(--ph), var(--ps), 36%);
   --primary-bg: hsla(var(--ph), var(--ps), var(--pl), 0.1);
-  /* 页面纸面底色：body 背景与横幅底部的水波纹共用，保证两者永远同色 */
-  --page-bg: hsl(38 30% 94%);
+  /* 页面底色：冷白（带一点蓝灰），与纯白卡片区分层次 */
+  --page-bg: hsl(214 33% 98%);
 }
 
 .dark {
-  --page-bg: hsl(28 10% 8%);
-  /* 深色层次（2026-12-15）：三档表面靠明度差区分，不靠投影（近黑底上投影几乎不可见）
-     L0 页面 = --page-bg(8%) / L1 卡片 = --surface-2(12%) / L2 浮层 = 暖灰 800(15%) */
-  --surface-2: hsl(28 10% 12%);
-  --edge-1: rgb(255 255 255 / .07);
-  /* 暗色下把强调色单独提一档明度：
-     40% 的陶土压在近黑卡片上对比只有 ~2.7:1，数字和链接会「发闷」。
-     提到 52% 后约 4.2:1，饱和度仍是 26% —— 不会变回荧光色，只是清楚一些。
-     （亮色模式不改：浅纸上 40% 已经很稳，再提反而刺眼。） */
-  --primary: hsl(var(--ph), var(--ps), 52%);
+  --page-bg: hsl(222 24% 8%);
+  /* 深色层次：三档表面靠明度差区分，不靠投影（近黑底上投影几乎不可见）
+     L0 页面 = --page-bg(8%) / L1 卡片 = --surface-2(12%) / L2 浮层 = 深灰 800(15%) */
+  --surface-2: hsl(222 20% 12%);
+  --edge-1: rgb(255 255 255 / .08);
+  /* 暗色下把强调色单独提一档明度：48% 的橙压在深色卡片上偏暗，
+     提到 58% 后清楚一些；饱和度仍是 68%。 */
+  --primary: hsl(var(--ph), var(--ps), 58%);
 }
 
-/* ---- 皮肤：纸面底色 ----
+/* ---- 皮肤：页面底色 ----
    主题色相不在这里改：那是 useThemeColor 用 inline style 写到 <html> 上的，
    CSS 规则压不过内联样式，写在这里等于永远不生效。皮肤切换时由 JS 调 setHue。
    ⚠️ 每条都带 :not(.dark)：不带的话 html[data-skin]（0,1,1）会压过 .dark（0,1,0），
-   暗色模式就被刷成浅底浅字，整页不可读。暗色下所有皮肤统一用那套暖墨底。
-   （`paper` 暖纸不在这里列：它就是要 html 默认的 hsl(38 30% 94%)。） */
-html[data-skin='default']:not(.dark) { --page-bg: hsl(201 52% 93%); }
-html[data-skin='sidebar']:not(.dark) { --page-bg: hsl(202 30% 96%); }
-html[data-skin='mint']:not(.dark) { --page-bg: hsl(150 24% 96%); }
-html[data-skin='sky']:not(.dark) { --page-bg: hsl(205 36% 96%); }
-.wallpaper-artwork[data-tone='light'] { --page-bg: hsl(38 30% 94%); }
-.wallpaper-artwork[data-tone='light'][data-skin='default'] { --page-bg: hsl(201 52% 93%); }
-.wallpaper-artwork[data-tone='light'][data-skin='sidebar'] { --page-bg: hsl(202 30% 96%); }
-.wallpaper-artwork[data-tone='light'][data-skin='mint'] { --page-bg: hsl(150 24% 96%); }
-.wallpaper-artwork[data-tone='light'][data-skin='sky'] { --page-bg: hsl(205 36% 96%); }
-.wallpaper-artwork[data-tone='dark'] { --page-bg: hsl(28 10% 8%); }
+   暗色模式就被刷成浅底浅字，整页不可读。暗色下所有皮肤统一用那套深色底。
+   （`studio` 就是 html 默认那套冷白，不在这里重复列。） */
+html[data-skin='sidebar']:not(.dark) { --page-bg: hsl(210 30% 97%); }
+html[data-skin='mint']:not(.dark) { --page-bg: hsl(160 22% 97%); }
+html[data-skin='sky']:not(.dark) { --page-bg: hsl(207 38% 97%); }
+.wallpaper-artwork[data-tone='light'] { --page-bg: hsl(214 33% 98%); }
+.wallpaper-artwork[data-tone='light'][data-skin='sidebar'] { --page-bg: hsl(210 30% 97%); }
+.wallpaper-artwork[data-tone='light'][data-skin='mint'] { --page-bg: hsl(160 22% 97%); }
+.wallpaper-artwork[data-tone='light'][data-skin='sky'] { --page-bg: hsl(207 38% 97%); }
+.wallpaper-artwork[data-tone='dark'] { --page-bg: hsl(222 24% 8%); }
 
 /* ---- 毛玻璃面板 ----
    默认风格的核心质感：所有卡片都是半透明压在背景图上，能看到后面的天和草。
    用法是让组件把 `bg-white` **换成** `.glass`，而不是靠 !important 去盖 ——
    两套背景色同时挂着的时候谁生效取决于源码顺序，那种写法迟早会翻车。 */
 .glass {
-  background-color: rgba(255, 255, 255, .78);
-  border-color: rgba(255, 255, 255, .8);
+  background-color: rgba(255, 255, 255, .82);
+  border-color: rgba(255, 255, 255, .85);
   -webkit-backdrop-filter: blur(14px) saturate(115%);
   backdrop-filter: blur(14px) saturate(115%);
 }
 /* 内容卡（文章卡、右栏面板）比容器更实一点：要读标题，不能让背景把字搅乱。
-   边框用 7% 墨色细线（透明描边）：纯白边在白卡上等于没有边，
-   一条半透明墨线才能把卡片从纸面上「立」起来，又不抢内容。 */
+   边框用 8% 蓝黑细线（透明描边）：纯白边在白卡上等于没有边，
+   一条半透明细线才能把卡片从页面底上「立」起来，又不抢内容。 */
 .glass-solid {
-  background-color: rgba(255, 255, 255, .92);
-  border-color: rgba(20, 16, 12, .07);
+  background-color: rgba(255, 255, 255, .96);
+  border-color: rgba(15, 23, 42, .08);
 }
 /* 深色：毛玻璃容器保持半透明，内容卡改成实色 surface-2，与页面(8%)拉开一档 */
 .dark .glass {
-  background-color: rgba(31, 29, 26, .66);
+  background-color: rgba(24, 31, 46, .66);
   border-color: var(--edge-1);
 }
 .dark .glass-solid {
@@ -119,7 +114,7 @@ html[data-skin='sky'] .article-card { --card-radius: 1.5rem; }
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: hsl(38 30% 94% / .2);
+  background: hsl(214 33% 98% / .12);
   mix-blend-mode: multiply;
   pointer-events: none;
   transition: opacity .35s ease;
@@ -150,14 +145,14 @@ html:not([data-wallpaper="banner"]) .banner-waves { display: none; }
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans SC', sans-serif;
-  /* 纸面色 + 墨色字：暖、低对比，长时间阅读不刺眼 */
+  /* 页面底色 + 深蓝黑正文：晴岚风格把旧版暖纸墨色换成冷白与冷黑 */
   background-color: var(--page-bg);
-  color: hsl(26 12% 20%);
+  color: hsl(222 30% 16%);
   -webkit-font-smoothing: antialiased;
 }
 .dark body {
   background-color: var(--page-bg);
-  color: hsl(36 14% 84%);
+  color: hsl(216 20% 88%);
 }
 
 /* 标题用衬线、正文用无衬线：杂志排版的基本对比。
@@ -205,22 +200,22 @@ select:focus-visible {
    默认风格底下是蓝天渐变，暖米色压在蓝上会发脏；白色在纸面和天空下都成立。 */
 .theme-chip {
   background: rgba(255, 255, 255, .72);
-  color: hsl(28 12% 32%);
+  color: hsl(222 20% 28%);
   border: 1px solid rgba(255, 255, 255, .92);
 }
 .dark .theme-chip {
   background: rgba(255, 255, 255, 0.05);
-  color: hsl(36 12% 76%);
+  color: hsl(216 18% 78%);
   border-color: rgba(255, 255, 255, 0.1);
 }
-/* 无封面时的占位块：单纯的纸色，不再用双主题色渐变 */
+/* 无封面时的占位块：冷灰底 */
 .theme-illustration {
-  background: hsl(38 24% 93%);
-  color: hsl(32 12% 58%);
+  background: hsl(214 28% 94%);
+  color: hsl(218 12% 56%);
 }
 .dark .theme-illustration {
-  background: hsl(28 8% 17%);
-  color: hsl(32 8% 52%);
+  background: hsl(222 18% 16%);
+  color: hsl(218 10% 52%);
 }
 /* 卡片标题 hover 变主题色 */
 .group:hover .title-hover { color: var(--primary-dark); }
@@ -228,10 +223,10 @@ select:focus-visible {
 
 
 /* Stronger text hierarchy */
-.text-muted { color: hsl(32 9% 43%); }
-.dark .text-muted { color: hsl(36 10% 68%); }
-strong, b { color: hsl(26 12% 16%); }
-.dark strong, .dark b { color: hsl(36 14% 88%); }
+.text-muted { color: hsl(218 12% 44%); }
+.dark .text-muted { color: hsl(216 12% 68%); }
+strong, b { color: hsl(222 30% 14%); }
+.dark strong, .dark b { color: hsl(216 20% 90%); }
 
 /* Article content typography */
 .article-content h1 { @apply text-3xl font-bold my-6 pb-2 border-b dark:border-gray-700; }
@@ -283,10 +278,10 @@ strong, b { color: hsl(26 12% 16%); }
 .table-wrap > table th { white-space: nowrap; }
 .table-wrap::-webkit-scrollbar { height: 6px; }
 .table-wrap::-webkit-scrollbar-thumb {
-  background: hsl(34 16% 73% / .8);
+  background: hsl(216 16% 78% / .85);
   border-radius: 9999px;
 }
-.dark .table-wrap::-webkit-scrollbar-thumb { background: hsl(30 8% 34% / .9); }
+.dark .table-wrap::-webkit-scrollbar-thumb { background: hsl(220 12% 38% / .9); }
 
 /* 标题锚点：悬停出现，点一下地址栏就带 #锚点，方便把「指向某一节」的链接发出去 */
 .article-content .heading-anchor {
@@ -305,15 +300,15 @@ strong, b { color: hsl(26 12% 16%); }
 .admonition {
   margin: 1.6rem 0;
   padding: 0.9rem 1.1rem;
-  background: hsl(38 32% 96%);
-  border: 1px solid hsl(34 22% 88%);
+  background: hsl(214 33% 97%);
+  border: 1px solid hsl(216 22% 90%);
   border-left: 3px solid hsl(var(--ph) var(--ps) 52%);
   border-radius: 0 0.5rem 0.5rem 0;
 }
 .dark .admonition {
-  background: hsl(28 10% 13%);
-  border-color: hsl(28 10% 22%);
-  border-left-color: hsl(var(--ph) var(--ps) 56%);
+  background: hsl(222 20% 12%);
+  border-color: hsl(222 16% 20%);
+  border-left-color: hsl(var(--ph) var(--ps) 58%);
 }
 .admonition::before {
   content: attr(data-title);
@@ -491,9 +486,9 @@ html[data-wallpaper="cover"] .wp-scrim-dark {
 
 /* ---- 主题色相滑块（外观设置 → 主题色）----
    和 Mizuki 一样的形态：渐变条 + 白色小竖条，不显示轨道圆点。
-   ⚠️ 渐变条**必须**和主题同一套饱和/明度（26% / 46%），否则拖动时看到的是荧光彩虹，
+   ⚠️ 渐变条**必须**和主题同一套饱和/明度（68% / 50%），否则拖动时看到的是荧光彩虹，
    选完落到实际主题上却变灰 —— 预览色和结果色不一致会让人以为没生效。
-   46% 比主题的 40% 略亮一点：纯色块当背景时太暗会显得脏。 */
+   50% 比主题的 48% 略亮一点：纯色块当背景时太暗会显得脏。 */
 .hue-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -503,15 +498,15 @@ html[data-wallpaper="cover"] .wp-scrim-dark {
   cursor: pointer;
   background-image: linear-gradient(
     90deg,
-    hsl(0 26% 46%) 0%,
-    hsl(30 26% 46%) 8.3%,
-    hsl(60 26% 46%) 16.7%,
-    hsl(120 26% 46%) 33.3%,
-    hsl(180 26% 46%) 50%,
-    hsl(240 26% 46%) 66.7%,
-    hsl(280 26% 46%) 77.8%,
-    hsl(320 26% 46%) 88.9%,
-    hsl(360 26% 46%) 100%
+    hsl(0 68% 50%) 0%,
+    hsl(30 68% 50%) 8.3%,
+    hsl(60 68% 50%) 16.7%,
+    hsl(120 68% 50%) 33.3%,
+    hsl(180 68% 50%) 50%,
+    hsl(240 68% 50%) 66.7%,
+    hsl(280 68% 50%) 77.8%,
+    hsl(320 68% 50%) 88.9%,
+    hsl(360 68% 50%) 100%
   );
 }
 .hue-slider:focus-visible {
@@ -545,6 +540,10 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 @media (min-width: 640px) {
   html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { padding-top: 300px; }
 }
+/* 晴岚（studio）首页横幅通栏：主区去掉左右内边距，横幅自己用 100vw 铺满整屏宽并贴到导航栏下沿
+   （#site-main 默认 5rem 的顶部留白压回 4rem = 顶栏高度）；overflow-x: clip 裁掉 100vw 与滚动条宽度的差。
+   筛选态 / 文章列表态首页不带 .studio-bleed，仍按普通页面留白。 */
+#site-main.studio-bleed { padding-top: 4rem; padding-left: 0; padding-right: 0; overflow-x: clip; }
 @media (min-width: 1024px) {
   #site-main { padding-top: 5rem; }
 }
@@ -559,8 +558,8 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 
 /* Beautiful code blocks */
 .code-wrapper pre.hljs {
-  background: #fefcf5 !important;
-  border: 1px solid #e8e0d5;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0;
   font-family: 'Consolas', 'Monaco', 'Fira Code', 'Courier New', monospace;
   /* 行号默认关闭，所以默认不留行号槽（原来的 3.5rem 会让代码整体右移、左侧空一条） */
   padding-left: 1.25rem !important;
@@ -570,14 +569,14 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 .code-wrapper.show-line-no pre.hljs { padding-left: 3.5rem !important; }
 .code-wrapper:not(.show-line-no) .line-no { display: none; }
 .dark .code-wrapper pre.hljs {
-  background: #1c1815 !important;
-  border-color: #36302a;
+  background: #0f172a !important;
+  border-color: #1e293b;
 }
 
 /* 暗色模式语法高亮：等价于 highlight.js 的 github-dark 主题。
    这里手写而不再 @import 一份，是因为两套主题若同时全局引入会互相覆盖，
    无法按 .dark 切换到正确的那一套。 */
-.dark .hljs { color: #ded6c8; background: #1c1815; }
+.dark .hljs { color: #ded6c8; background: #0f172a; }
 .dark .hljs-doctag,
 .dark .hljs-keyword,
 .dark .hljs-meta .hljs-keyword,
@@ -630,7 +629,7 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
   left: 0.75rem;
   width: 2rem;
   text-align: right;
-  color: #c4b998;
+  color: #9aa7bd;
   font-size: 0.75rem;
   user-select: none;
 }
@@ -663,10 +662,10 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 .code-lang-name {
   font-family: 'Consolas', 'Monaco', 'Fira Code', 'Courier New', monospace;
   font-size: 10px; font-weight: 600;
-  color: #8b8378;
+  color: #8a95a8;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.dark .code-lang-name { color: #9a938a; }
+.dark .code-lang-name { color: #94a3b8; }
 /* 带文件名时是「徽标 + 名字」两段，允许名字压缩成省略号 */
 .code-lang-label.is-file { max-width: 64%; }
 
@@ -688,7 +687,7 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
   position: absolute; left: 1px; right: 1px; bottom: 1px; height: 4rem;
   pointer-events: none;
   border-radius: 0 0 12px 12px;
-  background: linear-gradient(to bottom, rgba(254,252,245,0), #fefcf5);
+  background: linear-gradient(to bottom, rgba(248,250,252,0), #f8fafc);
 }
 .dark .code-wrapper.code-collapsed::after {
   background: linear-gradient(to bottom, rgba(26,29,35,0), #1a1d23);
@@ -704,14 +703,14 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
    改成暖纸底 + 深陶土字，视觉上更接近铅字排版里的"夹注" */
 .article-content :not(pre) > code {
   @apply rounded-md px-1.5 py-0.5 text-sm font-mono;
-  background: hsl(36 30% 92%);
-  color: hsl(20 45% 33%);
-  border: 1px solid hsl(34 22% 86%);
+  background: hsl(214 30% 95%);
+  color: hsl(22 62% 38%);
+  border: 1px solid hsl(214 24% 89%);
 }
 .dark .article-content :not(pre) > code {
-  background: hsl(28 12% 20%);
-  color: hsl(26 52% 72%);
-  border-color: hsl(28 10% 27%);
+  background: hsl(222 20% 16%);
+  color: hsl(24 72% 72%);
+  border-color: hsl(222 16% 24%);
 }
 
 /* 代码块右上角按钮组（复制 / 换行 / 展开） */
@@ -727,10 +726,10 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 }
 .code-action-btn {
   padding: 2px 8px; font-size: 11px; border-radius: 6px;
-  background: hsl(26 10% 26%); color: hsl(36 20% 88%); border: none; cursor: pointer;
+  background: hsl(222 22% 24%); color: hsl(214 28% 90%); border: none; cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.code-action-btn:hover { background: hsl(26 10% 18%); color: white; }
+.code-action-btn:hover { background: hsl(222 26% 16%); color: white; }
 .code-action-btn.is-active { background: var(--primary); color: white; }
 
 /* ---- 代码组（同段逻辑的多语言版本）----
@@ -744,24 +743,24 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 .code-group-tab {
   padding: 0.2rem 0.7rem;
   font-size: 12px; line-height: 1.5;
-  color: #8b8378;
+  color: #8491a5;
   background: transparent;
-  border: 1px solid #e2dacd;
+  border: 1px solid #dbe3ee;
   border-radius: 0.5rem;
   cursor: pointer;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
-.code-group-tab:hover { color: #4a4237; border-color: #d3c8b7; }
+.code-group-tab:hover { color: #334155; border-color: #c3cfdf; }
 .code-group-tab.is-active {
-  color: #3d362c;
+  color: #1e293b;
   background: hsla(var(--ph), var(--ps), var(--pl), 0.1);
   border-color: hsla(var(--ph), var(--ps), var(--pl), 0.4);
   font-weight: 600;
 }
-.dark .code-group-tab { color: #9a938a; border-color: #36302a; }
-.dark .code-group-tab:hover { color: #d6cfc4; border-color: #4a4238; }
+.dark .code-group-tab { color: #94a3b8; border-color: #1e293b; }
+.dark .code-group-tab:hover { color: #e2e8f0; border-color: #334155; }
 .dark .code-group-tab.is-active {
-  color: hsl(36 18% 88%);
+  color: hsl(214 30% 90%);
   background: hsla(var(--ph), var(--ps), var(--pl), 0.22);
   border-color: hsla(var(--ph), var(--ps), var(--pl), 0.45);
 }
@@ -1054,11 +1053,11 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
   pointer-events: none;
   opacity: 0;
   background:
-    linear-gradient(180deg, rgba(72, 64, 55, .72), rgba(32, 28, 24, .82)) padding-box,
+    linear-gradient(180deg, rgba(30, 41, 59, .76), rgba(15, 23, 42, .86)) padding-box,
     linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .18)) border-box;
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
   backdrop-filter: blur(10px) saturate(1.2);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 6px 16px -8px rgba(32, 24, 16, .45);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45), 0 6px 16px -8px rgba(15, 23, 42, .42);
   transition: opacity .2s ease, width .42s cubic-bezier(.22, 1.1, .36, 1), height .42s cubic-bezier(.22, 1.1, .36, 1);
   will-change: transform;
 }
@@ -1071,4 +1070,45 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-pill { transition: opacity .2s ease; }
+}
+
+/* ---- 晴岚（studio）顶部导航（2026-12-16）----
+   对照参考稿：导航条在顶部、当前项橙色文字 + 底部短横线（不是墨色胶囊）；
+   下滚收成悬浮长胶囊由 Header 自带的 pill 状态机负责，这里只管静态外观。 */
+html[data-skin='studio']:not(.dark) { --page-bg: hsl(220 33% 97%); }
+html[data-skin='studio'] .site-navigation:not(.rounded-full) {
+  background: rgb(255 255 255 / .88);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  backdrop-filter: blur(14px) saturate(130%);
+  border-bottom-color: rgb(15 23 42 / .06);
+}
+.dark[data-skin='studio'] .site-navigation:not(.rounded-full) {
+  background: rgb(15 23 42 / .84);
+  border-bottom-color: rgb(255 255 255 / .06);
+}
+html[data-skin='studio'] .site-navigation .site-nav-links {
+  background: transparent;
+  padding: 0;
+  gap: .2rem;
+}
+/* 当前项的底交给橙色短横线，旧的墨色玻璃胶囊在晴岚下隐藏（后台侧栏不受影响） */
+html[data-skin='studio'] .site-navigation .site-nav-links .nav-pill { display: none; }
+html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page'] {
+  color: hsl(var(--ph) 68% 46%);
+  font-weight: 600;
+}
+html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -.3rem;
+  width: 1.4rem;
+  height: 2px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+.dark[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page'] { color: hsl(var(--ph) 72% 64%); }
+@media (prefers-reduced-motion: reduce) {
+  .site-navigation { transition: none; }
 }

@@ -402,6 +402,31 @@
       <ApplyAuthorDialog v-model:open="applyOpen" />
     </div>
 
+    <!-- 新主风格「晴岚」：蓝天横幅 + 四格统计 + 精选封面卡 + 右栏作者卡（2026-12-16） -->
+    <HomeStudio
+      v-else-if="layoutFamily === 'studio'"
+      :feed="articleFeed"
+      :featured="featuredFeed"
+      :pinned="pinnedFeed"
+      :categories="categoryList"
+      :tags="tags"
+      :tag-total="tags.length"
+      :listing="referenceListing"
+      :filtered="filtered"
+      :title="pageTitle"
+      :keyword="keyword"
+      :empty-text="emptyText"
+      :site-name="siteName"
+      :site-desc="siteDesc"
+      :blogger-name="bloggerName"
+      :blogger-bio="bloggerBio"
+      :write-path="me?.role === 'author' ? '/author/create' : ['admin','super'].includes(me?.role) ? '/admin/articles/create' : ''"
+      :author="cardAuthor"
+    >
+      <template #results>
+        <HomeFilterResults v-bind="filterResultProps" @clear="clearFilters" @more="articleFeed.next()" />
+      </template>
+    </HomeStudio>
     <!-- 另外两套版式。数据全部来自上面那份（同一批 useAsyncData），
          它们自己不发请求，只换个排版方式。 -->
     <HomeSkinSidebar
