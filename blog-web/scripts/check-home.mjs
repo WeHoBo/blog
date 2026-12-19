@@ -280,6 +280,18 @@ check('精品已取消「最多 6 篇」的限制', () => {
   mustNot(adminList, 'featuredCount', '不再统计精品数量')
 })
 
+console.log('\n编辑器附件')
+
+check('工具栏有附件按钮，上传链路独立且不压缩', () => {
+  must(editor, '📎 附件', '工具栏要有附件入口')
+  must(editor, 'insertAttachment', '附件上传处理函数')
+  must(editor, 'ATTACHMENT_MAX', '必须有 10 MiB 本地上限，与后端一致')
+  const at = editor.indexOf('async function insertAttachment')
+  const seg = at > -1 ? editor.slice(at, editor.indexOf('导入 PDF', at)) : ''
+  must(seg, 'uploadWithProgress(file', '附件必须原样上传，不能走 compressImage')
+  mustNot(seg, 'compressImage', '附件一旦压缩就破坏了文档/压缩包内容')
+})
+
 console.log('\n置顶堆叠')
 
 check('堆叠只做叠压与展开，没有手势/拖拽依赖', () => {

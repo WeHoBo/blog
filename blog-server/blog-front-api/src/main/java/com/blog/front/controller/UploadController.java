@@ -33,7 +33,16 @@ public class UploadController {
 
     /** 允许上传的扩展名白名单（小写）。不包含 svg（可内嵌脚本，会造成存储型 XSS）。 */
     private static final Set<String> ALLOWED_EXT = Set.of(
-            "jpg", "jpeg", "png", "gif", "webp", "bmp", "ico", "avif", "pdf");
+            "jpg", "jpeg", "png", "gif", "webp", "bmp", "ico", "avif", "pdf",
+            // 附件（编辑器「📎 附件」按钮）：常用文档 / 压缩包 / 纯文本，不放行 html/js/svg
+            "zip", "docx", "xlsx", "pptx", "txt", "csv", "md");
+
+    /** 附件类型：Content-Type 由客户端给出且五花八门，以文件头魔数为准；图片仍按 image/* 校验。 */
+    private static final Set<String> ATTACHMENT_EXT = Set.of(
+            "zip", "docx", "xlsx", "pptx", "txt", "csv", "md");
+
+    /** 单文件上限 10 MiB，与 spring.servlet.multipart.max-file-size=10MB 及 nginx 20m 对齐。 */
+    private static final long ATTACHMENT_MAX_BYTES = 10L * 1024 * 1024;
 
     /** 头像只允许图片，且不要 pdf/ico —— 头像框是固定尺寸的方形，矢量/文档类型没有意义。 */
     private static final Set<String> AVATAR_EXT = Set.of("jpg", "jpeg", "png", "gif", "webp", "bmp", "avif");
@@ -105,9 +114,15 @@ public class UploadController {
         if (!ALLOWED_EXT.contains(ext)) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "不支持的文件类型，仅允许 " + String.join(", ", ALLOWED_EXT));
         }
-        // 二次校验：部分客户端会伪造 Content-Type，空类型或明显不符时拒绝
+        // 附件比图片大得多，先在这里兜一道，错误提示比 Spring 的通用 413 更具体
+        if (ATTACHMENT_EXT.contains(ext) && file.getSize() > ATTACHMENT_MAX_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "附件不能超过 10 MiB");
+        }
+        // 二次校验：部分客户端会伪造 Content-Type，空类型或明显不符时拒绝。
+        // 附件类型客户端给的 MIME 十分杂乱（application/octet-stream / vnd... 都有可能），
+        // 统一以 requireRealFormat 的文件头判定为准，不再按 Content-Type 卡。
         String contentType = file.getContentType();
-        if (contentType != null && !contentType.isBlank()
+        if (!ATTACHMENT_EXT.contains(ext) && contentType != null && !contentType.isBlank()
                 && !("pdf".equals(ext) ? "application/pdf".equals(contentType) : contentType.startsWith("image/"))) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "文件类型与扩展名不符");
         }

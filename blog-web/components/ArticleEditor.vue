@@ -143,6 +143,11 @@
             <input type="file" accept="image/*" class="hidden" @change="insertImage" />
             📷 插图
           </label>
+          <!-- 附件：保持原文件上传（不压缩），上传成功后在光标处插入 Markdown 链接 -->
+          <label class="px-3 py-1 border border-dashed rounded text-xs cursor-pointer hover:border-primary-500 hover:text-primary-500" title="上传附件（10 MiB 内：zip/docx/xlsx/pptx/txt/csv/md/pdf）">
+            <input type="file" accept=".zip,.docx,.xlsx,.pptx,.txt,.csv,.md,.pdf" class="hidden" @change="insertAttachment" />
+            📎 附件
+          </label>
           <button v-if="!isAuthorMode" type="button" @click="mediaOpen = true" class="px-3 py-1 border rounded text-xs hover:border-primary-500 hover:text-primary-500">🖼 素材库</button>
           <!-- 导入 PDF：前端解析，文字按行重组、内嵌图片走上传接口进 OSS，结果插到光标处 -->
           <label class="px-3 py-1 border rounded text-xs cursor-pointer hover:border-primary-500 hover:text-primary-500" title="选择一个 PDF，自动转成 Markdown 正文">
@@ -671,6 +676,58 @@ async function insertImageFile(file: File) {
     }
   } finally {
     uploading.value = false
+  }
+}
+
+/* ---------------- 附件 ---------------- */
+/** 与后端 UploadController.ALLOWED_EXT / 10 MiB 上限保持一致 */
+const ATTACHMENT_EXT = ['zip', 'docx', 'xlsx', 'pptx', 'txt', 'csv', 'md', 'pdf']
+const ATTACHMENT_MAX = 10 * 1024 * 1024
+
+/**
+ * 选一个附件 → 原样上传（不压缩，压缩会破坏文档）→ 在光标处插入 `[文件名](url)`。
+ * 复用「插图」的上传进度条与占位符替换逻辑，失败时把占位符撤掉，不留死链。
+ */
+async function insertAttachment(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  const name = file.name || '附件'
+  const ext = name.includes('.') ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : ''
+  if (!ATTACHMENT_EXT.includes(ext)) {
+    toast('不支持的附件类型，仅允许 ' + ATTACHMENT_EXT.join(' / '), 'error')
+    input.value = ''
+    return
+  }
+  if (file.size > ATTACHMENT_MAX) {
+    toast('附件不能超过 10 MiB，请压缩后重试', 'error')
+    input.value = ''
+    return
+  }
+  uploading.value = true
+  uploadProgress.value = 0
+  const placeholder = `[附件上传中…]()`
+  const { from } = getSelection()
+  replaceRange(from, from, `\n${placeholder}\n`)
+  try {
+    const url = await uploadWithProgress(file, p => { uploadProgress.value = p })
+    const label = name.replace(/[\[\]]/g, '').trim() || '附件'
+    if (cmView) {
+      const doc = cmView.state.doc.toString()
+      const idx = doc.indexOf(placeholder)
+      if (idx >= 0) replaceRange(idx, idx + placeholder.length, `[${label}](${url})`)
+    }
+    toast('附件已上传', 'success')
+  } catch (err: any) {
+    if (cmView) {
+      const doc = cmView.state.doc.toString()
+      const idx = doc.indexOf(placeholder)
+      if (idx >= 0) replaceRange(idx, idx + placeholder.length, '')
+    }
+    toast('附件上传失败: ' + (err.message || '未知错误'), 'error')
+  } finally {
+    uploading.value = false
+    input.value = ''
   }
 }
 

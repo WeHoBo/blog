@@ -50,6 +50,39 @@ class FileMagicTest {
     }
 
     @Test
+    void recognisesAttachmentFormats() {
+        // 纯文本：中文 UTF-8 与普通文本均可
+        assertTrue(FileMagic.matches("txt", "你好，这是一份附件。\n第二行".getBytes(StandardCharsets.UTF_8)));
+        assertTrue(FileMagic.matches("md", "# 标题\n正文".getBytes(StandardCharsets.UTF_8)));
+        assertTrue(FileMagic.matches("csv", "a,b,c\n1,2,3".getBytes(StandardCharsets.UTF_8)));
+        // ZIP 容器 + OOXML 内部标记
+        assertTrue(FileMagic.matches("zip", a(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00)));
+        assertTrue(FileMagic.matches("docx", zipWith("[Content_Types].xml word/document.xml")));
+        assertTrue(FileMagic.matches("xlsx", zipWith("[Content_Types].xml xl/workbook.xml")));
+        assertTrue(FileMagic.matches("pptx", zipWith("[Content_Types].xml ppt/presentation.xml")));
+        assertFalse(FileMagic.matches("docx", zipWith("[Content_Types].xml xl/workbook.xml")),
+                "xlsx 改名 docx 必须拒绝");
+    }
+
+    @Test
+    void refusesDangerousTextDisguisedAsAttachment() {
+        assertFalse(FileMagic.matches("txt", "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8)));
+        assertFalse(FileMagic.matches("md", "<!DOCTYPE html><html><body>x</body></html>".getBytes(StandardCharsets.UTF_8)));
+        assertFalse(FileMagic.matches("csv", "<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8)));
+        assertFalse(FileMagic.matches("txt", a(0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10)));
+        assertFalse(FileMagic.matches("txt", a(0x4D, 0x5A, 0x90, 0x00)), "exe 改名 txt 必须拒绝");
+    }
+
+    private static byte[] zipWith(String entries) {
+        byte[] prefix = a(0x50, 0x4B, 0x03, 0x04);
+        byte[] text = entries.getBytes(StandardCharsets.US_ASCII);
+        byte[] out = new byte[prefix.length + text.length];
+        System.arraycopy(prefix, 0, out, 0, prefix.length);
+        System.arraycopy(text, 0, out, prefix.length, text.length);
+        return out;
+    }
+
+    @Test
     void handlesShortEmptyAndUnknownInputs() {
         assertFalse(FileMagic.matches("png", new byte[0]));
         assertFalse(FileMagic.matches("png", a(0x89, 0x50)), "不足签名的短数组不能误判");
