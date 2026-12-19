@@ -51,7 +51,15 @@
           <input v-model="form.slug" placeholder="自定义URL(可选)" aria-label="自定义 URL" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" @blur="checkSlug" @input="slugState = 'idle'" />
           <p class="mt-1 text-xs" :class="slugHint.cls">{{ slugHint.text }}</p>
         </div>
-        <input v-model="form.series" placeholder="系列名(可选)" aria-label="系列名" class="lg:w-40 px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+        <div class="flex flex-col gap-1 lg:w-48">
+          <select v-model="seriesSelect" aria-label="所属系列" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm">
+            <option value="">不加入系列</option>
+            <option v-for="s in seriesOptions" :key="s.id" :value="s.name">{{ s.name }}（{{ s.count }} 篇）</option>
+            <option value="__new__">＋ 新建系列…</option>
+          </select>
+          <input v-if="seriesCreating" v-model="newSeriesName" placeholder="输入新系列名" aria-label="新系列名"
+            class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+        </div>
         <div v-if="!isAuthorMode" class="flex flex-col gap-1">
           <label for="article-publish-at" class="text-[11px] text-gray-500 dark:text-gray-400">
             发布时间<span class="text-primary-600 dark:text-primary-400"> *</span>
@@ -320,6 +328,38 @@ const form = reactive({
   status: 0
 })
 
+/* ---------------- 系列选择：已有系列下拉 + 「新建系列…」输入框 ---------------- */
+const seriesList = ref<any[]>([])
+const seriesCreating = ref(false)
+const newSeriesName = ref('')
+const seriesOptions = computed(() => {
+  const list = seriesList.value.map((s: any) => ({ id: String(s.id), name: s.name, count: Number(s.count || 0) }))
+  // 老文章所属的系列可能已不在公开列表里（例如全部成员都未发布），保留当前值避免被清掉
+  if (form.series && !list.some((o) => o.name === form.series)) {
+    list.push({ id: `current-${form.series}`, name: form.series, count: 0 })
+  }
+  return list
+})
+const seriesSelect = computed({
+  get() {
+    return seriesCreating.value ? '__new__' : (form.series || '')
+  },
+  set(v: string) {
+    if (v === '__new__') {
+      seriesCreating.value = true
+      newSeriesName.value = ''
+      form.series = ''
+    } else {
+      seriesCreating.value = false
+      newSeriesName.value = ''
+      form.series = v
+    }
+  }
+})
+watch(newSeriesName, (v) => {
+  if (seriesCreating.value) form.series = v.trim()
+})
+
 const saveState = computed(() => {
   if (saving.value) return { text: '保存中…', cls: 'text-gray-400' }
   if (slugState.value === 'taken') return { text: 'URL 已被占用', cls: 'text-red-500' }
@@ -364,9 +404,15 @@ async function fetchTags() {
   tags.value = res.data || []
 }
 
+async function fetchSeries() {
+  const res = await get<any>('/series/list')
+  if (res?.code !== 200) throw new Error('系列加载失败')
+  seriesList.value = res.data || []
+}
+
 async function loadMetadata() {
-  const results = await Promise.allSettled([fetchCategories(), fetchTags()])
-  const missing = ['分类', '标签'].filter((_, i) => results[i].status === 'rejected')
+  const results = await Promise.allSettled([fetchCategories(), fetchTags(), fetchSeries()])
+  const missing = ['分类', '标签', '系列'].filter((_, i) => results[i].status === 'rejected')
   metadataError.value = missing.length ? missing.join('、') + '读取失败，已选项会保留。' : ''
 }
 
@@ -763,6 +809,7 @@ function authorPayload() {
     contentMd: form.contentMd,
     categoryId: form.categoryId,
     tagIds: form.tagIds,
+    series: form.series,
     slug: form.slug
   }
 }
@@ -1108,6 +1155,8 @@ async function fetchArticle() {
   form.isTop = a.isTop ?? 0
   form.isFeatured = a.isFeatured ?? 0
   form.series = a.series || ''
+  seriesCreating.value = false
+  newSeriesName.value = ''
   form.slug = a.slug || ''
   // 老文章的 publish_at 是 NULL（旧逻辑发布时会清空），这里回落到 create_time：
   // 既不留下空值（发布时间必填），也保证「编辑一下老文章」不会把它的发布日期改成今天

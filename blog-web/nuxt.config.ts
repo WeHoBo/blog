@@ -41,6 +41,7 @@ export default defineNuxtConfig({
       '/': { headers: { Vary: 'Cookie' }, cache: { maxAge: 20, swr: true, varies: ['cookie'] } },
       '/tag/**': { headers: { Vary: 'Cookie' }, cache: { maxAge: 30, swr: true, varies: ['cookie'] } },
       '/category/**': { headers: { Vary: 'Cookie' }, cache: { maxAge: 30, swr: true, varies: ['cookie'] } },
+      '/series/**': { headers: { Vary: 'Cookie' }, cache: { maxAge: 30, swr: true, varies: ['cookie'] } },
       '/archive': { headers: { Vary: 'Cookie' }, cache: { maxAge: 30, swr: true, varies: ['cookie'] } },
       '/tags': { headers: { Vary: 'Cookie' }, cache: { maxAge: 60, swr: true, varies: ['cookie'] } },
       '/categories': { headers: { Vary: 'Cookie' }, cache: { maxAge: 60, swr: true, varies: ['cookie'] } },

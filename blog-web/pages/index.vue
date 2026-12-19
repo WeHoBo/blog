@@ -117,6 +117,35 @@
         </div>
       </div>
 
+      <!-- 系列模块（暖纸）：系列成员不在右栏「最新」单独出现，统一从这里进 -->
+      <section v-if="!filtered && seriesList.length" class="mb-6 px-4 lg:px-0" aria-label="系列文章">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h2 class="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+            <span class="w-1 h-5 bg-primary-600 rounded-full"></span>
+            系列文章
+            <span class="text-xs font-normal text-gray-400">{{ seriesList.length }} 个系列</span>
+          </h2>
+          <NuxtLink :to="{ path: '/', query: { view: 'articles' } }" class="text-xs text-gray-500 hover:text-primary-600 transition">全部系列 →</NuxtLink>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <NuxtLink v-for="s in seriesList" :key="s.id" :to="seriesPath(s)"
+            class="glass rounded-2xl border shadow-paper overflow-hidden flex items-stretch gap-3 hover:border-primary-400 transition">
+            <span class="w-24 flex-shrink-0 bg-gray-100 dark:bg-gray-700 overflow-hidden">
+              <img v-if="s.cover" :src="ossImage(s.cover, { w: 240 })" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+              <span v-else class="w-full h-full flex items-center justify-center text-[11px] font-medium text-gray-400 px-2 text-center">{{ s.name }}</span>
+            </span>
+            <span class="min-w-0 flex-1 py-3 pr-3">
+              <span class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                <span class="truncate">{{ s.name }}</span>
+                <span v-if="s.isFeatured" class="text-[10px] px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 flex-shrink-0">精品</span>
+              </span>
+              <span class="block text-xs text-gray-400 mt-0.5">{{ s.count || 0 }} 篇</span>
+              <span v-if="s.description" class="block text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{{ s.description }}</span>
+            </span>
+          </NuxtLink>
+        </div>
+      </section>
+
       <div id="articles" class="flex gap-6 py-6">
         <!-- Left sidebar: 个人信息 → 文章分类 → 发布热力图 -->
         <aside class="hidden lg:block w-52 flex-shrink-0">
@@ -422,6 +451,7 @@
       :blogger-bio="bloggerBio"
       :write-path="me?.role === 'author' ? '/author/create' : ['admin','super'].includes(me?.role) ? '/admin/articles/create' : ''"
       :author="cardAuthor"
+      :series="seriesList"
     >
       <template #results>
         <HomeFilterResults v-bind="filterResultProps" @clear="clearFilters" @more="articleFeed.next()" />
@@ -499,6 +529,7 @@
       :blogger-avatar="siteCfg?.bloggerAvatar"
       :author="cardAuthor"
       :write-path="me?.role === 'author' ? '/author/create' : ['admin','super'].includes(me?.role) ? '/admin/articles/create' : ''"
+      :series="seriesList"
       @clear="clearFilters"
     />
   </div>
@@ -509,6 +540,8 @@
 // （聚合页此前没有独立 URL，等于把 SEO 权重都让给了首页）
 import { taxonomyPath } from '~/utils/taxonomy'
 import { isReferenceLayout } from '~/composables/useSkin'
+import { seriesPath } from '~/utils/series'
+import { ossImage } from '~/utils/image'
 
 const { get } = useApi()
 const route = useRoute()
@@ -529,6 +562,8 @@ const pinned = computed(() => pinnedFeed.records)
 const categoryTree = ref<any[]>([])
 const categoryList = ref<any[]>([])
 const tags = ref<any[]>([])
+/** 公开系列列表（/series/list）：只含有已发布成员的系列，精品在前 */
+const seriesList = ref<any[]>([])
 const loading = computed(() => articleFeed.pending && !articleFeed.records.length)
 const mobileCatOpen = ref(false)
 /** 当前列表的数据总量（筛选态的命中数、右栏标题都用它） */
@@ -919,22 +954,27 @@ function loadArticles(page: number) {
   if (keyword.value) params.set('keyword', keyword.value)
   // 新版首页的时间流也包含精品，分页顺序和总数以同一次查询为准。
   if (!filtered.value && !referenceEdition.value) params.set('featured', '0')
+  // 首页时间流与「所有文章」列表态折叠系列：系列成员只在系列模块 / 系列页里出现。
+  // 筛选态（搜索 / 分类 / 标签）不排除 —— 那些页面仍按普通文章展示系列成员。
+  if (!filtered.value) params.set('series', '0')
   return loadPage(page, params)
 }
 
 // 首屏数据在服务端取好：Nuxt payload 会把它序列化给客户端，hydration 时不再重复请求
 const { data: homeInit } = await useAsyncData('home-init:' + (referenceEdition.value ? 'all:' : 'split:') + route.fullPath.split('#')[0], async () => {
-  const [catRes, tagRes, featRes, topRes, art] = await Promise.all([
+  const [catRes, tagRes, featRes, topRes, art, seriesRes] = await Promise.all([
     get<any>('/category/list').catch(() => null),
     get<any>('/article/tags').catch(() => null),
     loadPage(1, new URLSearchParams({ featured: '1' })).catch(() => null),
     loadPage(1, new URLSearchParams({ top: '1' })).catch(() => null),
-    loadArticles(1).catch(() => null)
+    loadArticles(1).catch(() => null),
+    get<any>('/series/list').catch(() => null)
   ])
   const categories: any[] = catRes?.code === 200 ? (catRes.data || []) : []
   return {
     categories,
     tags: tagRes?.code === 200 ? (tagRes.data || []) : [],
+    series: seriesRes?.code === 200 ? (seriesRes.data || []) : [],
     featured: featRes,
     pinned: topRes,
     articles: art
@@ -947,6 +987,7 @@ watch(homeInit, d => {
   categoryList.value = d.categories
   categoryTree.value = buildCategoryTree(d.categories)
   tags.value = d.tags
+  seriesList.value = d.series || []
   featuredFeed.reset(d.featured)
   pinnedFeed.reset(d.pinned)
   articleFeed.reset(d.articles)

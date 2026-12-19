@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.blog.common.constant.CategoryConstants;
 import com.blog.common.dto.ArticleDTO;
 import com.blog.common.dto.Result;
+import com.blog.common.dto.SeriesAssignDTO;
 import com.blog.common.entity.Article;
 import com.blog.common.entity.ArticleRevision;
 import com.blog.common.entity.Category;
@@ -17,6 +18,7 @@ import com.blog.common.exception.BusinessException;
 import com.blog.front.cache.ArticleCacheKeys;
 import com.blog.front.service.ArticleService;
 import com.blog.front.service.RagIndexClient;
+import com.blog.front.service.SeriesService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +35,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,6 +53,8 @@ public class ArticleController {
     private final RedisTemplate<String, Object> redisTemplate;
     /** 文章下线时同步清掉知识库里的向量（失败只记日志，全量对账兜底） */
     private final RagIndexClient ragIndexClient;
+    /** 系列：列表接口的 series=0/1 过滤、批量归属与旧 series/detail 都走它 */
+    private final SeriesService seriesService;
 
     /**
      * 读取聚合缓存。Redis 不可用时静默降级为「无缓存直查」，
@@ -74,10 +77,11 @@ public class ArticleController {
         }
     }
 
-    /** 文章变更后让归档 / 系列聚合缓存失效 */
+    /** 文章变更后让归档 / 系列聚合缓存失效（含新系列列表） */
     private void evictAggCache() {
         try {
-            redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE, ArticleCacheKeys.SERIES));
+            redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE,
+                    ArticleCacheKeys.SERIES, ArticleCacheKeys.SERIES_LIST));
         } catch (Exception ignored) {
             // 缓存失效失败时等待 TTL 自然过期
         }
@@ -109,8 +113,10 @@ public class ArticleController {
             // 精品过滤：1 只要 / 0 排除 / 不传 不限。首页布局改由置顶驱动，这个维度保留给后台筛选
             @RequestParam(required = false) Integer featured,
             // 置顶过滤：1 只要置顶 / 0 排除置顶。首页中间取 1、右侧「全部文章」取 0
-            @RequestParam(required = false) Integer top) {
-        Page<Article> page = articleService.page(pageNum, pageSize, categoryId, tagId, keyword, null, sort, featured, top);
+            @RequestParam(required = false) Integer top,
+            // 系列过滤：0 排除系列文章（首页最近更新 / 所有文章列表用）/ 1 只看系列文章 / 不传 不限
+            @RequestParam(required = false) Integer series) {
+        Page<Article> page = articleService.page(pageNum, pageSize, categoryId, tagId, keyword, null, sort, featured, top, series);
         List<Article> articles = page.getRecords();
         List<Map<String, Object>> records = new ArrayList<>();
         if (!articles.isEmpty()) {
@@ -153,6 +159,8 @@ public class ArticleController {
                 item.put("publishAt", a.getPublishAt());
                 item.put("createTime", a.getCreateTime());
                 item.put("wordCount", a.getWordCount() != null ? a.getWordCount() : 0);
+                // 所属系列（null = 不在任何系列）：前端据此把系列文章从「所有文章」列表折叠进系列模块
+                item.put("series", a.getSeries());
                 // 搜索正文命中片段（服务层已只在「全文索引就绪且正文命中」时填充）；
                 // 非搜索 / 只命中标题摘要时为 null，不放 key，前端回落摘要
                 if (a.getSnippet() != null && !a.getSnippet().isBlank()) {
@@ -591,6 +599,18 @@ public class ArticleController {
         return Result.ok(result);
     }
 
+    /**
+     * 批量把文章加入 / 移出系列（后台「文章管理」批量栏用）。
+     * {@code seriesName} 为空 = 移出系列；非空且系列不存在会自动建一条。
+     */
+    @PreAuthorize("hasRole('admin')")
+    @PostMapping("/series/assign")
+    public Result<Integer> assignSeries(@Valid @RequestBody SeriesAssignDTO dto) {
+        int changed = seriesService.assign(dto.getArticleIds(), dto.getSeriesName());
+        evictAggCache();
+        return Result.ok(changed);
+    }
+
     @GetMapping("/series")
     public Result<List<Map<String, Object>>> seriesList() {
         List<Map<String, Object>> cached = readAggCache(ArticleCacheKeys.SERIES);
@@ -636,27 +656,6 @@ public class ArticleController {
      */
     @GetMapping("/series/detail")
     public Result<Map<String, Object>> seriesDetail(@RequestParam("name") String name) {
-        String series = name == null ? "" : name.trim();
-        if (series.isEmpty()) {
-            throw new BusinessException(400, "系列名不能为空");
-        }
-        List<Article> articles = articleMapper.selectList(
-                new LambdaQueryWrapper<Article>()
-                        .eq(Article::getStatus, 1)
-                        .eq(Article::getIsDeleted, 0)
-                        .eq(Article::getSeries, series)
-                        .select(Article::getId, Article::getTitle, Article::getSlug,
-                                Article::getCover, Article::getSummary, Article::getWordCount,
-                                Article::getPublishAt, Article::getCreateTime));
-        Comparator<Article> byTimeline = Comparator.comparing(
-                (Article a) -> a.getPublishAt() != null ? a.getPublishAt() : a.getCreateTime(),
-                Comparator.nullsLast(Comparator.naturalOrder()));
-        articles.sort(byTimeline.thenComparing(Article::getId));
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("name", series);
-        result.put("count", articles.size());
-        result.put("articles", articles);
-        return Result.ok(result);
+        return Result.ok(seriesService.detailByName(name));
     }
 }

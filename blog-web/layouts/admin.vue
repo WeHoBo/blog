@@ -51,7 +51,7 @@
       </details>
       <div class="flex items-start gap-6">
 
-        <!-- 左侧栏（lg 及以上）。12 个入口竖排，比横着排一长条更容易扫；
+        <!-- 左侧栏（lg 及以上）。13 个入口竖排，比横着排一长条更容易扫；
              分组标签只是视觉分隔，不参与权限判断。
              sticky 的 top 与顶栏 56px + 16px 间距对齐，滚到底也还在；
              自身限高可滚动：条目再多也够得着。 -->
@@ -122,6 +122,7 @@ const allMenus: AdminMenu[] = [
   { to: '/admin/articles/trash', label: '回收站', group: '内容' },
   { to: '/admin/categories', label: '分类', group: '内容' },
   { to: '/admin/tags', label: '标签', group: '内容' },
+  { to: '/admin/series', label: '系列', group: '内容' },
   { to: '/admin/comments', label: '评论', group: '内容' },
   { to: '/admin/links', label: '友链', group: '内容' },
   { to: '/admin/users', label: '用户', group: '权限', superOnly: true },

@@ -78,6 +78,7 @@ CREATE TABLE article (
     user_id       BIGINT        NOT NULL COMMENT '作者ID',
     category_id   BIGINT        DEFAULT NULL COMMENT '分类ID',
     series        VARCHAR(100)  DEFAULT NULL COMMENT '文章系列名',
+    series_order  INT           DEFAULT NULL COMMENT '系列内手动排序（NULL 按发布时间升序）',
     is_top        TINYINT       DEFAULT 0 COMMENT '是否置顶',
     view_count    INT           DEFAULT 0 COMMENT '浏览量',
     comment_count INT           DEFAULT 0 COMMENT '评论数',
@@ -96,8 +97,26 @@ CREATE TABLE article (
     -- 公开列表和相邻文章使用相同的排序列，兼容历史文章没有 publish_at 的情况。
     KEY idx_article_public_order (status, is_deleted, (COALESCE(is_top,0)), (COALESCE(publish_at,create_time)), id),
     -- 定时发布任务：固定条件 status + publish_at，且 publish_at 非空
-    KEY idx_publish_at (status, publish_at)
+    KEY idx_publish_at (status, publish_at),
+    -- 系列成员查询 / 列表排除系列文章
+    KEY idx_article_series (status, is_deleted, series)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文章表';
+
+-- 文章系列表（元信息；与 article.series 字符串关联）
+CREATE TABLE article_series (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    name        VARCHAR(100) NOT NULL COMMENT '系列名（与 article.series 对应）',
+    slug        VARCHAR(120) DEFAULT NULL COMMENT 'URL 别名，留空时应用生成 series-<id>',
+    description VARCHAR(500) DEFAULT NULL COMMENT '系列简介',
+    cover       VARCHAR(500) DEFAULT NULL COMMENT '系列封面图',
+    is_featured TINYINT      NOT NULL DEFAULT 0 COMMENT '是否精品系列（仅超管可设）',
+    create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_series_name (name),
+    UNIQUE KEY uk_series_slug (slug),
+    KEY idx_series_featured (is_featured, update_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文章系列';
 
 -- 文章版本快照表
 -- 每次「保存」前把被覆盖的那一版写进来，用于 diff 与回滚。

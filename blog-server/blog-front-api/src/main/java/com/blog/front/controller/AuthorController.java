@@ -122,7 +122,8 @@ public class AuthorController {
      */
     private void evictAggCache() {
         try {
-            redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE, ArticleCacheKeys.SERIES));
+            redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE,
+                    ArticleCacheKeys.SERIES, ArticleCacheKeys.SERIES_LIST));
         } catch (Exception ignored) {
             // 缓存清不掉不影响本次写入，最坏是列表多旧几十秒
         }

@@ -38,9 +38,14 @@
                读者从搜索或首页系列入口进来时，第一件想知道的是「这是第几篇、还剩几篇」，
                放在标题上方比塞进下面那排元信息里更容易被看见。 -->
           <div v-if="seriesInfo" class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span class="font-medium theme-text">{{ seriesInfo.name }}</span>
+            <NuxtLink v-if="seriesHref" :to="seriesHref" class="font-medium theme-text hover:underline">{{ seriesInfo.name }}</NuxtLink>
+            <span v-else class="font-medium theme-text">{{ seriesInfo.name }}</span>
             <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
             <span class="text-gray-500 dark:text-gray-400">第 {{ seriesInfo.index }} 篇 / 共 {{ seriesInfo.count }} 篇</span>
+            <template v-if="seriesHref">
+              <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
+              <NuxtLink :to="seriesHref" class="text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 transition">查看系列目录 →</NuxtLink>
+            </template>
           </div>
 
           <!-- 衬线标题由 layouts/default.vue 的 .editorial 祖先统一提供，这里不用再加。
@@ -147,6 +152,13 @@
               </div>
               <svg class="w-5 h-5 flex-shrink-0 mt-1 text-gray-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 group-hover:translate-x-0.5 transition" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </div>
+          </NuxtLink>
+        </div>
+        <div v-else-if="seriesInfo && seriesHref" class="px-6 sm:px-10 pb-8">
+          <NuxtLink :to="seriesHref"
+            class="inline-flex items-center gap-1.5 text-sm text-primary-600 dark:text-primary-400 hover:underline">
+            已是本系列最后一篇 · 查看「{{ seriesInfo.name }}」全部文章
+            <span aria-hidden="true">→</span>
           </NuxtLink>
         </div>
       </article>
@@ -651,7 +663,7 @@ const { data: relatedData } = await useAsyncData(
 const related = computed<any[]>(() => relatedData.value || [])
 
 /* ---- 系列：标题上方的「第 N 篇 / 共 M 篇」与文末「系列下一篇」 ----
-   顺序由后端按发布时间的升序给（站内暂无 series_order 字段）。
+   顺序由后端统一排：手动排序（series_order）优先，其余按发布时间升序。
    系列接口只返回其余成员的精简字段，正文不重复拉。 */
 const seriesName = computed(() => String(props.article?.series || '').trim())
 const { data: seriesData } = await useAsyncData(
@@ -685,5 +697,13 @@ const seriesInfo = computed(() => {
     prev: list[i - 1] || null,
     next: list[i + 1] || null,
   }
+})
+
+/** 系列落地页地址：slug 优先，没有则用名称（后端 /series/{key} 按 id → slug → name 容错） */
+const seriesHref = computed(() => {
+  const d = seriesData.value
+  if (!d) return ''
+  const key = (d.slug && String(d.slug).trim()) || d.name || seriesName.value
+  return key ? `/series/${encodeURIComponent(key)}` : ''
 })
 </script>

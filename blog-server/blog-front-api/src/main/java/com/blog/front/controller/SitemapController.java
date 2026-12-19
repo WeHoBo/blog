@@ -2,13 +2,16 @@ package com.blog.front.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.blog.common.entity.Article;
+import com.blog.common.entity.ArticleSeries;
 import com.blog.common.entity.Category;
 import com.blog.common.entity.Tag;
 import com.blog.common.mapper.ArticleMapper;
+import com.blog.common.mapper.ArticleSeriesMapper;
 import com.blog.common.mapper.ArticleTagMapper;
 import com.blog.common.mapper.CategoryMapper;
 import com.blog.common.mapper.TagMapper;
 import com.blog.common.vo.CategoryArticleCount;
+import com.blog.common.vo.SeriesArticleCount;
 import com.blog.common.vo.TagArticleCount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -18,8 +21,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -30,6 +35,7 @@ public class SitemapController {
     private static final String BASE_URL = "https://codeup.asia";
 
     private final ArticleMapper articleMapper;
+    private final ArticleSeriesMapper articleSeriesMapper;
     private final CategoryMapper categoryMapper;
     private final TagMapper tagMapper;
     private final ArticleTagMapper articleTagMapper;
@@ -93,6 +99,22 @@ public class SitemapController {
                 continue;
             }
             appendUrl(sb, "/category/" + encode(taxonomyKey(c.getSlug(), c.getId())), "weekly", "0.5", null);
+        }
+
+        // 系列页（/series/<slug>）：只收录有已发布成员的系列
+        Map<String, Long> seriesCounts = new HashMap<>();
+        for (SeriesArticleCount row : articleMapper.countPublishedBySeries()) {
+            if (row.getSeries() != null && row.getCnt() != null && row.getCnt() > 0) {
+                seriesCounts.put(row.getSeries(), row.getCnt());
+            }
+        }
+        for (ArticleSeries s : articleSeriesMapper.selectList(null)) {
+            if (s.getName() == null || !seriesCounts.containsKey(s.getName())) {
+                continue;
+            }
+            String key = (s.getSlug() != null && !s.getSlug().isBlank())
+                    ? s.getSlug().trim() : String.valueOf(s.getId());
+            appendUrl(sb, "/series/" + encode(key), "weekly", "0.6", null);
         }
 
         sb.append("</urlset>");

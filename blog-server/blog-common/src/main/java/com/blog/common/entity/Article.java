@@ -59,7 +59,17 @@ public class Article extends BaseEntity {
 
     private Long categoryId;
 
+    /**
+     * 所属系列名（与 article_series.name 对应；NULL/空串 = 不属于任何系列）。
+     * <p>系列元信息（简介 / 封面 / 精品标记 / 别名）在 {@code article_series} 表。
+     */
     private String series;
+
+    /**
+     * 系列内手动排序（1 起）。NULL = 未手动排序，排在已排序成员之后，按发布时间升序。
+     * <p>后台「系列管理 → 调整顺序」写入；文章换系列时清空。
+     */
+    private Integer seriesOrder;
 
     private Integer isTop;
 

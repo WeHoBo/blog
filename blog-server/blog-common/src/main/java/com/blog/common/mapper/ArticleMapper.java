@@ -3,6 +3,7 @@ package com.blog.common.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.blog.common.entity.Article;
 import com.blog.common.vo.CategoryArticleCount;
+import com.blog.common.vo.SeriesArticleCount;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -47,7 +48,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
     @Update("""
             UPDATE article SET title=#{title}, slug=#{slug}, content_md=#{contentMd}, content_html=#{contentHtml},
                 summary=#{summary}, cover=#{cover}, status=#{status}, publish_at=#{publishAt}, category_id=#{categoryId},
-                series=#{series}, is_top=#{isTop}, is_featured=#{isFeatured}, reject_reason=#{rejectReason},
+                series=#{series}, series_order=#{seriesOrder}, is_top=#{isTop}, is_featured=#{isFeatured}, reject_reason=#{rejectReason},
                 word_count=#{wordCount}, update_time=CURRENT_TIMESTAMP
             WHERE id=#{id} AND is_deleted=0
             """)
@@ -85,6 +86,35 @@ public interface ArticleMapper extends BaseMapper<Article> {
             + "WHERE status = 1 AND is_deleted = 0 AND category_id IS NOT NULL "
             + "GROUP BY category_id")
     List<CategoryArticleCount> countPublishedByCategory();
+
+    /** 一条 SQL 统计各系列「已发布」成员数（系列列表 / 首页轮播用，避免逐个系列 selectCount） */
+    @Select("SELECT series AS series, COUNT(*) AS cnt FROM article "
+            + "WHERE status = 1 AND is_deleted = 0 AND series IS NOT NULL AND series <> '' "
+            + "GROUP BY series")
+    List<SeriesArticleCount> countPublishedBySeries();
+
+    /** 系列改名时同步所有文章（含回收站，恢复后仍归属新名） */
+    @Update("UPDATE article SET series = #{newName} WHERE series = #{oldName}")
+    int updateSeriesName(@Param("oldName") String oldName, @Param("newName") String newName);
+
+    /** 删除系列：成员保留但脱离系列（series 与 series_order 一起清空） */
+    @Update("UPDATE article SET series = NULL, series_order = NULL WHERE series = #{series}")
+    int clearSeriesByName(@Param("series") String series);
+
+    /** 批量加入 / 移出系列；换系列后旧的系列内排序作废（series=null 即移出） */
+    @Update("<script>UPDATE article SET series = #{series}, series_order = NULL "
+            + "WHERE is_deleted = 0 AND id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    int assignSeries(@Param("ids") List<Long> ids, @Param("series") String series);
+
+    /** 重排前把该系列所有成员的手动顺序清空 */
+    @Update("UPDATE article SET series_order = NULL WHERE series = #{series}")
+    int clearSeriesOrder(@Param("series") String series);
+
+    /** 写单篇的系列内顺序（只改确实属于该系列的文章） */
+    @Update("UPDATE article SET series_order = #{order} WHERE id = #{id} AND series = #{series}")
+    int setSeriesOrder(@Param("id") Long id, @Param("series") String series, @Param("order") Integer order);
 
     /**
      * 按天统计「已经发出去的文章数」，供首页的发布热力图使用。

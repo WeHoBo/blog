@@ -43,6 +43,10 @@ public class AuthorArticleDTO {
 
     private Long categoryId;
 
+    /** 所属系列名（可选；不存在的系列保存时自动建行，留空 / 不传 = 不属于任何系列） */
+    @Size(max = 100, message = "系列名不能超过 100 字")
+    private String series;
+
     private List<Long> tagIds;
 
     @Size(max = 200, message = "别名不能超过 200 字")

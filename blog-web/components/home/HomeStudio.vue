@@ -66,6 +66,48 @@
         <main class="st-main">
           <!-- 文章列表态 -->
           <section v-if="listing" class="st-panel" data-article-stream>
+            <!-- 所有文章列表态：系列模块置顶成一组，卡内按钮内联展开成员；
+                 系列成员不在此处单独出现（最近更新 / 所有文章都排除了系列文章） -->
+            <div v-if="seriesList.length" class="st-series-block" aria-label="系列文章">
+              <article v-for="s in seriesList" :key="s.id" class="st-series-item">
+                <div class="st-series-item__head">
+                  <NuxtLink :to="seriesPath(s)" class="st-series-item__main">
+                    <span class="st-series-item__thumb">
+                      <img v-if="seriesCover(s, 240)" :src="seriesCover(s, 240)" alt="" loading="lazy" decoding="async" @error="markSeriesCoverFailed(s)" />
+                      <span v-else class="st-fallback" :style="seriesFallbackStyle(s)">{{ s.name }}</span>
+                    </span>
+                    <span class="st-series-item__text">
+                      <span class="st-series-item__title">
+                        {{ s.name }}
+                        <span v-if="isFeaturedSeries(s)" class="st-series-pin">精品</span>
+                      </span>
+                      <span class="st-series-item__meta">系列 · {{ s.count || 0 }} 篇</span>
+                      <span v-if="s.description" class="st-series-item__desc">{{ s.description }}</span>
+                    </span>
+                  </NuxtLink>
+                  <button type="button" class="st-series-toggle"
+                    :aria-expanded="expandedSeries === seriesKey(s)" :aria-controls="`series-members-${s.id}`"
+                    @click="toggleSeries(s)">
+                    {{ expandedSeries === seriesKey(s) ? '收起文章' : '展开文章' }}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" :class="{ 'is-open': expandedSeries === seriesKey(s) }"><path d="m6 9 6 6 6-6" /></svg>
+                  </button>
+                </div>
+                <div v-if="expandedSeries === seriesKey(s)" :id="`series-members-${s.id}`" class="st-series-members">
+                  <p v-if="seriesMembersLoading" class="st-series-members__hint">加载中…</p>
+                  <p v-else-if="seriesMembersError" class="st-series-members__hint">
+                    {{ seriesMembersError }} <button type="button" class="underline" @click="loadSeriesMembers(s)">重试</button>
+                  </p>
+                  <template v-else>
+                    <NuxtLink v-for="(m, mi) in seriesMembers" :key="m.id" :to="articlePath(m)" class="st-series-member">
+                      <span class="st-series-member__no">{{ String(mi + 1).padStart(2, '0') }}</span>
+                      <span class="st-series-member__title">{{ m.title }}</span>
+                      <span class="st-series-member__date">{{ dateOf(m) }}</span>
+                    </NuxtLink>
+                    <p v-if="!seriesMembers.length" class="st-series-members__hint">这个系列还没有已发布的文章</p>
+                  </template>
+                </div>
+              </article>
+            </div>
             <header class="st-sec-head">
               <h2 class="st-sec-title">
                 <svg class="st-sec-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></svg>
@@ -101,8 +143,8 @@
           </section>
 
           <template v-else>
-            <!-- 精选文章：三张封面卡 -->
-            <section>
+            <!-- 精选文章：只放精品文章（featured），循环轮播 A→B→C→D→A… -->
+            <section aria-label="精选文章">
               <header class="st-sec-head">
                 <h2 class="st-sec-title">
                   <svg class="st-sec-ico st-sec-ico--star" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.6 5.4 6 1-4.2 4.1.9 6-5.3-2.8-5.3 2.8.9-6L3.4 9.4l6-1z" /></svg>
@@ -113,33 +155,68 @@
               <div v-if="loading" class="st-feature-grid">
                 <div v-for="i in 3" :key="i" class="st-skel-card"></div>
               </div>
-              <div v-else-if="featureList.length" class="st-feature-grid">
-                <article v-for="a in featureList" :key="a.id" class="st-card">
-                  <NuxtLink :to="articlePath(a)" class="st-card__cover" :aria-label="a.title">
-                    <img v-if="coverOf(a, 640)" :src="coverOf(a, 640)" alt="" loading="lazy" decoding="async" @error="markFailed(a)" />
-                    <span v-else class="st-fallback st-fallback--lg" :style="fallbackStyle(a)">{{ a.categoryName || siteName }}</span>
-                    <span v-if="a.categoryName" class="st-badge st-badge--cat" :style="{ background: catTone(a.categoryName).bg }">{{ a.categoryName }}</span>
-                    <span v-if="a.isFeatured" class="st-badge st-badge--pin">
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
-                      精品
-                    </span>
-                  </NuxtLink>
-                  <div class="st-card__body">
-                    <h3><NuxtLink :to="articlePath(a)">{{ a.title }}</NuxtLink></h3>
-                    <p v-if="a.snippet || a.summary" class="st-card__excerpt">{{ a.snippet || a.summary }}</p>
-                    <div class="st-card__meta">
-                      <span v-if="minutesOf(a)" class="st-meta-item">
-                        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                        {{ minutesOf(a) }} 分钟阅读<span v-if="a.wordCount"> · {{ a.wordCount }} 字</span>
-                      </span>
-                      <NuxtLink :to="articlePath(a)" class="st-arrow" aria-label="阅读全文" tabindex="-1">
-                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                      </NuxtLink>
-                    </div>
+              <template v-else-if="loopItems.length">
+                <div class="st-loop" @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false">
+                  <div class="st-loop__track" :class="{ 'is-anim': animating }" :style="trackStyle" @transitionend="onTrackEnd">
+                    <template v-for="(item, i) in loopCards" :key="item.key + ':' + i">
+                      <!-- 精品系列卡：点进系列落地页，轮播里排精品文章前面 -->
+                      <article v-if="item.kind === 'series'" class="st-card st-card--series st-loop__item"
+                        :aria-hidden="i >= loopItems.length || undefined" :inert="i >= loopItems.length || undefined">
+                        <NuxtLink :to="seriesPath(item.series)" class="st-card__cover" :aria-label="item.series.name">
+                          <img v-if="seriesCover(item.series, 640)" :src="seriesCover(item.series, 640)" alt="" loading="lazy" decoding="async" @error="markSeriesCoverFailed(item.series)" />
+                          <span v-else class="st-fallback st-fallback--lg" :style="seriesFallbackStyle(item.series)">{{ item.series.name }}</span>
+                          <span class="st-badge st-badge--series">系列 · {{ item.series.count || 0 }} 篇</span>
+                          <span class="st-badge st-badge--pin">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
+                            精品系列
+                          </span>
+                        </NuxtLink>
+                        <div class="st-card__body">
+                          <h3><NuxtLink :to="seriesPath(item.series)">{{ item.series.name }}</NuxtLink></h3>
+                          <p v-if="item.series.description" class="st-card__excerpt">{{ item.series.description }}</p>
+                          <div class="st-card__meta">
+                            <span class="st-meta-item">共 {{ item.series.count || 0 }} 篇 · 查看系列目录</span>
+                            <NuxtLink :to="seriesPath(item.series)" class="st-arrow" aria-label="查看系列" tabindex="-1">
+                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                            </NuxtLink>
+                          </div>
+                        </div>
+                      </article>
+                      <!-- 精品文章卡 -->
+                      <article v-else class="st-card st-loop__item"
+                        :aria-hidden="i >= loopItems.length || undefined" :inert="i >= loopItems.length || undefined">
+                        <NuxtLink :to="articlePath(item.article)" class="st-card__cover" :aria-label="item.article.title">
+                          <img v-if="coverOf(item.article, 640)" :src="coverOf(item.article, 640)" alt="" loading="lazy" decoding="async" @error="markFailed(item.article)" />
+                          <span v-else class="st-fallback st-fallback--lg" :style="fallbackStyle(item.article)">{{ item.article.categoryName || siteName }}</span>
+                          <span v-if="item.article.categoryName" class="st-badge st-badge--cat" :style="{ background: catTone(item.article.categoryName).bg }">{{ item.article.categoryName }}</span>
+                          <span v-if="item.article.isFeatured" class="st-badge st-badge--pin">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
+                            精品
+                          </span>
+                        </NuxtLink>
+                        <div class="st-card__body">
+                          <h3><NuxtLink :to="articlePath(item.article)">{{ item.article.title }}</NuxtLink></h3>
+                          <p v-if="item.article.snippet || item.article.summary" class="st-card__excerpt">{{ item.article.snippet || item.article.summary }}</p>
+                          <div class="st-card__meta">
+                            <span v-if="minutesOf(item.article)" class="st-meta-item">
+                              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                              {{ minutesOf(item.article) }} 分钟阅读<span v-if="item.article.wordCount"> · {{ item.article.wordCount }} 字</span>
+                            </span>
+                            <NuxtLink :to="articlePath(item.article)" class="st-arrow" aria-label="阅读全文" tabindex="-1">
+                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                            </NuxtLink>
+                          </div>
+                        </div>
+                      </article>
+                    </template>
                   </div>
-                </article>
-              </div>
-              <p v-else class="st-blank">还没有标记为「精选」的文章</p>
+                </div>
+                <div v-if="looping" class="st-loop__dots" role="group" aria-label="精选文章轮播">
+                  <button v-for="(item, i) in loopItems" :key="item.key" type="button" class="st-loop__dot" :class="{ 'is-on': i === activeIndex }"
+                    :aria-label="loopLabel(item, i)" :aria-pressed="i === activeIndex" @click="goTo(i)"></button>
+                </div>
+              </template>
+              <p v-else class="st-blank">还没有标记为「精品」的文章或系列</p>
             </section>
 
             <!-- 最近更新 -->
@@ -229,6 +306,34 @@
             </dl>
           </section>
 
+          <!-- 系列文章：放在学习统计热力图下方（右栏）；系列内文章不在「最近更新」单独出现 -->
+          <section v-if="seriesList.length" class="st-side-card st-series-side" aria-label="系列文章">
+            <header class="st-side-head">
+              <h3>
+                <svg class="st-sec-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h6v6H4zM14 6h6v6h-6zM4 16h6v4H4zM14 16h6v4h-6z" /></svg>
+                系列文章
+              </h3>
+              <NuxtLink :to="{ path: '/', query: { view: 'articles' } }" class="st-more">全部系列 <span aria-hidden="true">→</span></NuxtLink>
+            </header>
+            <div class="st-series-list">
+              <NuxtLink v-for="s in seriesList" :key="s.id" :to="seriesPath(s)" class="st-series-row">
+                <span class="st-series-row__thumb">
+                  <img v-if="seriesCover(s, 200)" :src="seriesCover(s, 200)" alt="" loading="lazy" decoding="async" @error="markSeriesCoverFailed(s)" />
+                  <span v-else class="st-fallback" :style="seriesFallbackStyle(s)">{{ s.name }}</span>
+                </span>
+                <span class="st-series-row__text">
+                  <span class="st-series-row__title">
+                    {{ s.name }}
+                    <span v-if="isFeaturedSeries(s)" class="st-series-pin">精品</span>
+                  </span>
+                  <span class="st-series-row__meta">{{ s.count || 0 }} 篇</span>
+                  <span v-if="s.description" class="st-series-row__desc">{{ s.description }}</span>
+                </span>
+                <svg class="st-series-row__arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+              </NuxtLink>
+            </div>
+          </section>
+
           <!-- 激励卡 -->
           <NuxtLink to="/archive" class="st-promo">
             <span class="st-promo__icon" aria-hidden="true">
@@ -253,6 +358,7 @@ import type { useHomeFeed } from '~/composables/useHomeFeed'
 import { taxonomyPath, type TaxonomyItem } from '~/utils/taxonomy'
 import { articlePath } from '~/utils/articlePath'
 import { ossImage } from '~/utils/image'
+import { buildCarouselItems, isFeaturedSeries, seriesKey, seriesPath, type CarouselItem } from '~/utils/series'
 
 type Feed = ReturnType<typeof useHomeFeed>
 type ArticleItem = any
@@ -274,6 +380,8 @@ const props = defineProps<{
   bloggerName: string
   bloggerBio: string
   writePath: string
+  /** 公开系列列表（/series/list）：只含有已发布成员的系列，精品在前 */
+  series?: any[]
   author: {
     pending: boolean; isMe: boolean; name: string; bio: string
     avatar: string; initial: string; href: string; action: string
@@ -282,6 +390,7 @@ const props = defineProps<{
 
 const loading = computed(() => props.feed.pending && !props.feed.records.length)
 const error = computed(() => props.feed.error)
+const { get } = useApi()
 
 /* 横幅底图与全站壁纸同一套状态：来源（跟随皮肤/站长图/隐藏）、模式、波浪开关 */
 const { current: currentSkin } = useSkin()
@@ -292,12 +401,96 @@ const now = new Date()
 const year = now.getFullYear()
 const month = now.getMonth() + 1
 
-/* ---------------- 精选 / 最近 ---------------- */
-const featureList = computed<ArticleItem[]>(() => {
-  const f = props.featured.records
-  return (f.length ? f : props.feed.records).slice(0, 3)
+/* ---------------- 精选（精品系列 + 精品文章，循环轮播）/ 最近 ---------------- */
+/** 公开系列列表（可能为空数组） */
+const seriesList = computed<any[]>(() => props.series || [])
+/**
+ * 轮播条目：精品系列在前（顺序由 /series/list 给出：精品优先、更新时间倒序），
+ * 精品文章在后，都不设上限。系列文章本身不在这里单独出现 —— 它属于系列卡。
+ */
+const loopItems = computed<CarouselItem[]>(() => buildCarouselItems(seriesList.value, props.featured.records))
+
+/* 轮播：一屏 loopPer 张（桌面 3 / 平板 2 / 手机 1），每 AUTO_MS 左移一张；
+   头部复制 loopPer 张接在末尾，走完一轮后无过渡瞬移回 0，得到 A→B→C→D→A 的无缝循环。
+   复制出来的头部卡片带 inert + aria-hidden，键盘与读屏不会重复访问。 */
+const AUTO_MS = 4000
+const loopPer = ref(3)
+const loopIndex = ref(0)
+const animating = ref(true)
+const paused = ref(false)
+let autoTimer: ReturnType<typeof setInterval> | null = null
+
+const looping = computed(() => loopItems.value.length > loopPer.value)
+const loopCards = computed<CarouselItem[]>(() => {
+  const list = loopItems.value
+  return looping.value ? [...list, ...list.slice(0, loopPer.value)] : list
 })
-const featuredIds = computed(() => new Set(featureList.value.map((a) => a.id)))
+const activeIndex = computed(() => {
+  const n = loopItems.value.length
+  return n ? loopIndex.value % n : 0
+})
+function loopLabel(item: CarouselItem, i: number) {
+  return item.kind === 'series'
+    ? `第 ${i + 1} 个：系列 ${item.series.name}`
+    : `第 ${i + 1} 篇：${item.article.title}`
+}
+const trackStyle = computed(() => ({
+  '--i': loopIndex.value,
+  '--total': loopCards.value.length,
+  '--per': loopPer.value,
+}))
+
+function resetLoop() {
+  animating.value = false
+  loopIndex.value = 0
+  if (typeof requestAnimationFrame === 'undefined') return
+  requestAnimationFrame(() => requestAnimationFrame(() => { animating.value = true }))
+}
+function nextStep() {
+  if (!looping.value) return
+  animating.value = true
+  loopIndex.value += 1
+}
+/** 走完一轮（index 到 n，正显示复制出来的头部）后，等过渡结束再瞬移回 0 */
+function onTrackEnd(e: TransitionEvent) {
+  if (e.target !== e.currentTarget || e.propertyName !== 'transform') return
+  if (loopIndex.value >= loopItems.value.length) resetLoop()
+}
+function goTo(i: number) {
+  if (!looping.value) return
+  animating.value = true
+  loopIndex.value = i
+}
+function syncPer() {
+  const w = window.innerWidth
+  loopPer.value = w >= 1024 ? 3 : w >= 640 ? 2 : 1
+}
+function stopAuto() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null }
+}
+function startAuto() {
+  stopAuto()
+  if (typeof window === 'undefined' || !looping.value) return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  autoTimer = setInterval(() => {
+    if (paused.value || document.hidden) return
+    nextStep()
+  }, AUTO_MS)
+}
+
+onMounted(() => {
+  syncPer()
+  window.addEventListener('resize', syncPer)
+  startAuto()
+})
+onBeforeUnmount(() => {
+  stopAuto()
+  window.removeEventListener('resize', syncPer)
+})
+watch(looping, () => startAuto())
+watch([loopPer, () => loopItems.value.length], resetLoop)
+
+const featuredIds = computed(() => new Set(props.featured.records.map((a) => a.id)))
 const latestSource = computed<ArticleItem[]>(() => props.feed.records.filter((a) => !featuredIds.value.has(a.id)))
 
 /** 「最近更新」顶部的分类切换：只在前端筛已取到的记录，不发额外请求 */
@@ -315,18 +508,13 @@ const latestList = computed(() => {
   return list.slice(0, 8)
 })
 
-/** 列表态：精选 + 普通文章合并去重 */
-const allList = computed<ArticleItem[]>(() => {
-  const seen = new Set<number>()
-  const out: ArticleItem[] = []
-  for (const a of [...props.featured.records, ...props.feed.records]) {
-    if (!a || seen.has(a.id)) continue
-    seen.add(a.id)
-    out.push(a)
-  }
-  return out
-})
-const listingTotal = computed(() => props.featured.total + props.feed.total)
+/**
+ * 列表态（所有文章）：系列成员已在首页请求时用 series=0 排除，
+ * 这里不再合并 featured —— 否则「精品且属于系列」的文章会在列表里单独冒出来。
+ * 系列本身由上方置顶的系列模块呈现。
+ */
+const allList = computed<ArticleItem[]>(() => props.feed.records)
+const listingTotal = computed(() => props.feed.total)
 
 /* ---------------- 五格统计 ---------------- */
 /** 最后更新：取已取到文章里最新的发布日期 */
@@ -377,6 +565,65 @@ function fallbackStyle(a: ArticleItem) {
   return { background: `linear-gradient(135deg, ${c}26, ${c}55)` , color: c }
 }
 
+/* ---------------- 系列：封面 / 占位 / 列表态内联展开 ---------------- */
+const failedSeriesCovers = ref<Record<string, string>>({})
+function seriesCover(s: any, w: number) {
+  const raw = (s?.cover || '').trim()
+  if (!raw || failedSeriesCovers.value[String(s.id)] === raw) return ''
+  return ossImage(raw, { w })
+}
+function markSeriesCoverFailed(s: any) {
+  failedSeriesCovers.value = { ...failedSeriesCovers.value, [String(s.id)]: (s.cover || '').trim() }
+}
+function seriesFallbackStyle(s: any) {
+  const c = catTone(s?.name || props.siteName).bg
+  return { background: `linear-gradient(135deg, ${c}26, ${c}55)`, color: c }
+}
+
+/** 列表态展开的系列 key（slug 优先，空则 id） */
+const expandedSeries = ref('')
+const seriesMembers = ref<any[]>([])
+const seriesMembersLoading = ref(false)
+const seriesMembersError = ref('')
+const seriesMembersCache = ref<Record<string, any[]>>({})
+
+function toggleSeries(s: any) {
+  const key = seriesKey(s)
+  if (expandedSeries.value === key) {
+    expandedSeries.value = ''
+    return
+  }
+  expandedSeries.value = key
+  seriesMembers.value = seriesMembersCache.value[key] || []
+  seriesMembersError.value = ''
+  void loadSeriesMembers(s)
+}
+
+/** 内联展开成员：懒加载 `/series/{key}`，结果按系列缓存，重复展开不再请求 */
+async function loadSeriesMembers(s: any) {
+  const key = seriesKey(s)
+  if (seriesMembersCache.value[key]) {
+    if (expandedSeries.value === key) {
+      seriesMembers.value = seriesMembersCache.value[key]
+      seriesMembersError.value = ''
+    }
+    return
+  }
+  seriesMembersLoading.value = true
+  seriesMembersError.value = ''
+  try {
+    const res = await get<any>(`/series/${encodeURIComponent(key)}`)
+    if (res?.code !== 200 || !res.data) throw new Error(res?.message || '读取系列失败')
+    const list = res.data.articles || []
+    seriesMembersCache.value = { ...seriesMembersCache.value, [key]: list }
+    if (expandedSeries.value === key) seriesMembers.value = list
+  } catch (e: any) {
+    if (expandedSeries.value === key) seriesMembersError.value = e?.message || '读取系列失败'
+  } finally {
+    if (expandedSeries.value === key) seriesMembersLoading.value = false
+  }
+}
+
 /* ---------------- 热门标签 ---------------- */
 const hotTags = computed(() =>
   [...props.tags].sort((a, b) => (b.articleCount || 0) - (a.articleCount || 0)).slice(0, 6)
@@ -406,7 +653,6 @@ const heatMonthKeys = (() => {
   return keys
 })()
 
-const { get } = useApi()
 /**
  * 热力图数据：复用既有月度贡献接口，一次并发取覆盖到的月份（最多 5 个）。
  * 失败静默降级成空格子，不影响首页其它区块。
@@ -715,6 +961,36 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .95rem;
 }
+/* 精选文章轮播（只放精品）：一屏 --per 张，轨道每步左移一张（位移 = (轨道宽 + gap) / per） */
+.st-loop {
+  --gap: .95rem;
+  overflow: hidden;
+  margin: -.25rem calc(var(--gap) * -.5) -.75rem;
+  padding: .25rem calc(var(--gap) * .5) .75rem;
+}
+.st-loop__track {
+  --per: 3;
+  display: flex;
+  gap: var(--gap);
+  transform: translateX(calc(var(--i, 0) * -1 * (100% + var(--gap)) / var(--per)));
+  will-change: transform;
+}
+.st-loop__track.is-anim { transition: transform .55s cubic-bezier(.4, 0, .2, 1); }
+.st-loop__item {
+  flex: 0 0 calc((100% - (var(--per) - 1) * var(--gap)) / var(--per));
+  min-width: 0;
+}
+.st-loop__dots { display: flex; justify-content: center; gap: .38rem; margin-top: .75rem; }
+.st-loop__dot {
+  width: .42rem; height: .42rem; padding: 0; border: 0; border-radius: 999px;
+  background: #d3dae6; cursor: pointer;
+  transition: width .25s ease, background-color .25s ease;
+}
+.st-loop__dot.is-on { width: 1.2rem; background: hsl(var(--ph) 78% 55%); }
+.st-loop__dot:hover:not(.is-on) { background: #b9c3d3; }
+.st-loop__dot:focus-visible { outline: 2px solid hsl(var(--ph) 78% 55%); outline-offset: 2px; }
+.dark .st-loop__dot { background: rgb(255 255 255 / .18); }
+.dark .st-loop__dot.is-on { background: hsl(var(--ph) 72% 60%); }
 .st-card {
   display: flex;
   flex-direction: column;
@@ -916,6 +1192,153 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
 .st-chip.is-on { background: #0f172a; color: #fff; font-weight: 650; }
 .dark .st-chip.is-on { background: #e2e8f0; color: #0f172a; }
 
+/* ============ 系列模块（右栏，学习统计下方） ============ */
+.st-series-list { display: grid; gap: .15rem; }
+.st-series-row {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .45rem .1rem;
+  border-radius: .6rem;
+  transition: background-color .15s ease;
+}
+.st-series-row + .st-series-row { border-top: 1px solid var(--st-line); border-radius: 0; }
+.st-series-row:hover { background: var(--st-soft); }
+.st-series-row__thumb {
+  flex: none;
+  width: 4.6rem;
+  aspect-ratio: 16 / 10;
+  border-radius: .45rem;
+  overflow: hidden;
+  background: var(--st-soft);
+  display: block;
+}
+.st-series-row__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+.st-series-row:hover .st-series-row__thumb img { transform: scale(1.05); }
+.st-series-row__text { flex: 1; min-width: 0; display: grid; gap: .08rem; }
+.st-series-row__title {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .86rem;
+  font-weight: 700;
+  color: var(--st-ink);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-series-row__meta { font-size: .68rem; color: var(--st-muted); }
+.st-series-row__desc {
+  font-size: .72rem;
+  line-height: 1.45;
+  color: var(--st-sub);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.st-series-row__arrow { flex: none; width: .95rem; height: .95rem; fill: none; stroke: var(--st-muted); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease, stroke .15s ease; }
+.st-series-row:hover .st-series-row__arrow { stroke: hsl(var(--ph) 68% 46%); transform: translateX(2px); }
+.st-series-pin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: .06rem .38rem;
+  border-radius: .32rem;
+  font-size: .62rem;
+  font-weight: 650;
+  color: hsl(var(--ph) 68% 42%);
+  background: hsl(var(--ph) 68% 50% / .12);
+}
+.dark .st-series-pin { color: hsl(var(--ph) 78% 72%); background: hsl(var(--ph) 68% 50% / .2); }
+.st-badge--series {
+  top: .55rem;
+  left: .55rem;
+  background: rgb(15 23 42 / .68);
+  color: #fff;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* 所有文章列表态：系列置顶成一组 + 卡内展开成员 */
+.st-series-block {
+  display: grid;
+  gap: .6rem;
+  padding: .75rem 0 .9rem;
+  margin-bottom: .35rem;
+  border-bottom: 1px solid var(--st-line);
+}
+.st-series-item {
+  background: var(--st-soft);
+  border: 1px solid var(--st-line);
+  border-radius: .85rem;
+  padding: .65rem .75rem;
+}
+.st-series-item__head { display: flex; align-items: center; gap: .7rem; }
+.st-series-item__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: .75rem; }
+.st-series-item__thumb {
+  flex: none;
+  width: 5.4rem;
+  aspect-ratio: 16 / 10;
+  border-radius: .55rem;
+  overflow: hidden;
+  background: var(--st-card);
+  display: block;
+}
+.st-series-item__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-series-item__text { min-width: 0; display: grid; gap: .12rem; }
+.st-series-item__title { display: flex; align-items: center; gap: .35rem; font-size: .9rem; font-weight: 700; color: var(--st-ink); }
+.st-series-item__meta { font-size: .7rem; color: var(--st-muted); }
+.st-series-item__desc {
+  font-size: .75rem;
+  line-height: 1.5;
+  color: var(--st-sub);
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.st-series-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .3rem .7rem;
+  border-radius: 999px;
+  border: 1px solid var(--st-line);
+  background: var(--st-card);
+  color: var(--st-sub);
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .15s ease, border-color .15s ease;
+}
+.st-series-toggle:hover { color: hsl(var(--ph) 68% 46%); border-color: hsl(var(--ph) 68% 50% / .5); }
+.st-series-toggle svg { width: .78rem; height: .78rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
+.st-series-toggle svg.is-open { transform: rotate(180deg); }
+.st-series-members {
+  margin-top: .6rem;
+  padding-top: .5rem;
+  border-top: 1px dashed var(--st-line);
+  display: grid;
+  gap: .1rem;
+}
+.st-series-member {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem .2rem;
+  border-radius: .5rem;
+  transition: background-color .15s ease;
+}
+.st-series-member:hover { background: var(--st-card); }
+.st-series-member__no { flex: none; font-size: .68rem; font-variant-numeric: tabular-nums; color: var(--st-muted); }
+.st-series-member__title { flex: 1; min-width: 0; font-size: .82rem; font-weight: 550; color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-series-member:hover .st-series-member__title { color: hsl(var(--ph) 68% 46%); }
+.st-series-member__date { flex: none; font-size: .68rem; color: var(--st-muted); font-variant-numeric: tabular-nums; }
+.st-series-members__hint { padding: .5rem .2rem; font-size: .76rem; color: var(--st-muted); }
+
 /* 空白 / 骨架 */
 .st-blank {
   padding: 1.6rem 1rem;
@@ -1067,19 +1490,22 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
 @media (prefers-reduced-motion: reduce) {
   .st-skel-row, .st-skel-card { animation: none; }
   .st-card, .st-btn, .st-promo, .st-card__cover img { transition: none; }
+  .st-loop__track.is-anim { transition: none; }
 }
 
 /* ============ 响应式 ============ */
 @media (max-width: 1023px) {
   .st-columns { grid-template-columns: minmax(0, 1fr); }
   .st-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-series-side { grid-column: 1 / -1; }
   .st-promo { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-stats > :last-child { grid-column: 1 / -1; }
   .st-feature-grid { grid-template-columns: minmax(0, 1fr); }
-  .st-feature-grid > :nth-child(n+4) { display: none; }
+  .st-series-item__head { flex-wrap: wrap; }
+  .st-series-toggle { margin-left: 6.15rem; }
   .st-row { flex-wrap: wrap; gap: .6rem .7rem; }
   .st-row__thumb { width: 5.4rem; }
   .st-row__meta { display: flex; gap: .5rem; width: 100%; padding-left: 6.1rem; justify-items: start; }

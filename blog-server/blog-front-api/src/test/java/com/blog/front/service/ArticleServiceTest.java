@@ -65,6 +65,8 @@ class ArticleServiceTest {
     private final RedisTemplate<String, Object> redisTemplate = mock(RedisTemplate.class);
     /** 知识库向量清理：只关心「什么时候该调用它」，不关心它内部怎么发 HTTP */
     private final RagIndexClient ragIndexClient = mock(RagIndexClient.class);
+    /** 系列登记：只验证「什么时候调用 ensureExists」，内部逻辑在 SeriesServiceTest 里测 */
+    private final SeriesService seriesService = mock(SeriesService.class);
 
     /**
      * LambdaQueryWrapper.select(方法引用...) 会立即解析列名，依赖 MyBatis-Plus 的
@@ -82,7 +84,7 @@ class ArticleServiceTest {
 
     private ArticleService service() {
         return new ArticleService(articleMapper, categoryMapper, tagMapper,
-                articleTagMapper, articleRevisionMapper, redisTemplate, ragIndexClient);
+                articleTagMapper, articleRevisionMapper, redisTemplate, ragIndexClient, seriesService);
     }
 
     private Article article(Long id, int status) {
@@ -660,6 +662,122 @@ class ArticleServiceTest {
         assertNotNull(at, "立即发布必须落一个发布时间");
         assertTrue(!at.isBefore(before) && !at.isAfter(LocalDateTime.now().plusSeconds(2)),
                 "未指定时间时应取当前时间，实际 " + at);
+    }
+
+    // ---------------- 系列过滤 / 归属（2026-12-20） ----------------
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void page_seriesExcluded_filtersNullAndBlankSeries() {
+        service().page(1, 10, null, null, null, null, "time", null, null, 0);
+
+        ArgumentCaptor<Wrapper<Article>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(articleMapper).selectPage(any(), captor.capture());
+        String sql = captor.getValue().getSqlSegment();
+        assertTrue(sql.contains("series IS NULL"), "series=0 要包含没有系列的文章，实际：" + sql);
+        assertTrue(sql.contains("series ="), "series=0 还要排除空串系列，实际：" + sql);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void page_seriesOnly_filtersNonNullSeries() {
+        service().page(1, 10, null, null, null, null, "time", null, null, 1);
+
+        ArgumentCaptor<Wrapper<Article>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(articleMapper).selectPage(any(), captor.capture());
+        String sql = captor.getValue().getSqlSegment();
+        assertTrue(sql.contains("series IS NOT NULL"), "series=1 只取系列文章，实际：" + sql);
+        assertTrue(sql.contains("series <>" ), "series=1 还要排除空串，实际：" + sql);
+    }
+
+    @Test
+    void page_withoutSeriesFilter_hasNoSeriesCondition() {
+        service().page(1, 10, null, null, null, null, "time");
+
+        ArgumentCaptor<Wrapper<Article>> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(articleMapper).selectPage(any(), captor.capture());
+        assertFalse(captor.getValue().getSqlSegment().contains("series"),
+                "不传 series 时不应加系列条件（分类/标签/搜索页仍单独显示系列文章）");
+    }
+
+    @Test
+    void create_blankSeries_normalizedToNullAndNotRegistered() {
+        ArticleDTO dto = new ArticleDTO();
+        dto.setTitle("系列名为空白");
+        dto.setStatus(0);
+        dto.setSeries("   ");
+        service().create(dto, 1L);
+
+        ArgumentCaptor<Article> captor = ArgumentCaptor.forClass(Article.class);
+        verify(articleMapper).insert(captor.capture());
+        assertNull(captor.getValue().getSeries(), "空串系列统一存 NULL，避免出现第二种「没有系列」的表示");
+        verify(seriesService, never()).ensureExists(anyString());
+    }
+
+    @Test
+    void create_withSeries_registersSeriesRow() {
+        ArticleDTO dto = new ArticleDTO();
+        dto.setTitle("带系列的文章");
+        dto.setStatus(0);
+        dto.setSeries(" 英语学习 ");
+        service().create(dto, 1L);
+
+        ArgumentCaptor<Article> captor = ArgumentCaptor.forClass(Article.class);
+        verify(articleMapper).insert(captor.capture());
+        assertEquals("英语学习", captor.getValue().getSeries(), "系列名要去首尾空白");
+        verify(seriesService).ensureExists("英语学习");
+    }
+
+    @Test
+    void update_seriesChanged_resetsManualOrderAndRegistersNewSeries() {
+        Article existing = new Article();
+        existing.setId(11L);
+        existing.setStatus(1);
+        existing.setTitle("原标题");
+        existing.setSlug("series-post");
+        existing.setContentMd("正文");
+        existing.setSeries("旧系列");
+        existing.setSeriesOrder(3);
+        when(articleMapper.lockForEdit(11L)).thenReturn(existing);
+
+        ArticleDTO dto = new ArticleDTO();
+        dto.setTitle("原标题");
+        dto.setSlug("series-post");
+        dto.setStatus(1);
+        dto.setContentMd("正文");
+        dto.setSeries("新系列");
+        service().update(11L, dto, 1L, false);
+
+        Article updated = capturedUpdate();
+        assertEquals("新系列", updated.getSeries());
+        assertNull(updated.getSeriesOrder(), "换系列后旧的系列内手动顺序必须清空");
+        verify(seriesService).ensureExists("新系列");
+    }
+
+    @Test
+    void update_seriesNotSent_keepsExistingSeriesAndOrder() {
+        Article existing = new Article();
+        existing.setId(12L);
+        existing.setStatus(1);
+        existing.setTitle("原标题");
+        existing.setSlug("keep-series");
+        existing.setContentMd("正文");
+        existing.setSeries("旧系列");
+        existing.setSeriesOrder(2);
+        when(articleMapper.lockForEdit(12L)).thenReturn(existing);
+
+        ArticleDTO dto = new ArticleDTO();
+        dto.setTitle("原标题");
+        dto.setSlug("keep-series");
+        dto.setStatus(1);
+        dto.setContentMd("正文");
+        // dto.series = null → 不传即不改
+        service().update(12L, dto, 1L, false);
+
+        Article updated = capturedUpdate();
+        assertEquals("旧系列", updated.getSeries());
+        assertEquals(2, updated.getSeriesOrder(), "未改系列时不能把手动顺序抹掉");
+        verify(seriesService, never()).ensureExists(anyString());
     }
 
     // ---------------- 导入 / 导出 ----------------

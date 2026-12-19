@@ -139,7 +139,7 @@
     <!-- Mobile menu -->
     <div v-if="mobileOpen" class="mobile-menu lg:hidden border-t dark:border-gray-700 py-3 space-y-1 pb-4 px-4">
       <NuxtLink to="/" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">首页</NuxtLink>
-      <NuxtLink v-if="reference" to="/?view=articles" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm">文章列表</NuxtLink>
+      <NuxtLink to="/?view=articles" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">文章</NuxtLink>
       <NuxtLink v-if="authStore.isAdmin" to="/admin/articles" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">管理后台</NuxtLink>
       <NuxtLink v-if="authStore.isAuthor" to="/author" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">我的文章</NuxtLink>
       <NuxtLink to="/about" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">关于</NuxtLink>
@@ -410,9 +410,8 @@ const NAV = [
   { to: '/archive', label: '归档' },
   { to: '/about', label: '关于我' }
 ]
-const navItems = computed(() => reference.value
-  ? [NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)]
-  : NAV)
+/** 顶栏导航项：六项固定（「文章」= 首页列表态 /?view=articles），所有皮肤同一套 */
+const navItems = computed(() => [NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)])
 
 /** 顶栏导航的滑动玻璃胶囊：跟着当前项走（切换皮肤 / 登录态都会让导航项变） */
 const navEl = ref<HTMLElement | null>(null)
@@ -426,7 +425,7 @@ const { box: pillBox } = useSlidingPill(navEl, pillEl, () => [
 ])
 
 function isNavActive(to: string) {
-  if (reference.value && (to === '/' || to === '/?view=articles')) {
+  if (to === '/' || to === '/?view=articles') {
     const listing = route.query.view === 'articles' || !!(route.query.keyword || route.query.tagId || route.query.categoryId)
     return route.path === '/' ? (to === '/' ? !listing : listing) :
       to === '/?view=articles' && /^\/(article|post)\//.test(route.path)

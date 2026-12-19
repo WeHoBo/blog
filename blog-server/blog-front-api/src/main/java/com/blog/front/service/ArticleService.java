@@ -78,6 +78,8 @@ public class ArticleService {
     private final RedisTemplate<String, Object> redisTemplate;
     /** 文章从公开变为非公开时，顺手把知识库里的向量也撤掉 */
     private final RagIndexClient ragIndexClient;
+    /** 系列登记：保存文章 / 导入 / 恢复版本时确保 article_series 里有对应行 */
+    private final SeriesService seriesService;
 
     /**
      * 全文索引是否就绪（@PostConstruct 探测一次）。
@@ -123,6 +125,17 @@ public class ArticleService {
      */
     public Page<Article> page(int pageNum, int pageSize, Long categoryId, Long tagId, String keyword,
                               List<Long> categoryIds, String sort, Integer featured, Integer top) {
+        return page(pageNum, pageSize, categoryId, tagId, keyword, categoryIds, sort, featured, top, null);
+    }
+
+    /**
+     * 公开文章分页（带系列过滤）。
+     *
+     * @param series 系列过滤：0 排除属于任何系列的文章（series 为 NULL 或空串）/
+     *               1 只看系列文章 / null 不限
+     */
+    public Page<Article> page(int pageNum, int pageSize, Long categoryId, Long tagId, String keyword,
+                              List<Long> categoryIds, String sort, Integer featured, Integer top, Integer series) {
         LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<Article>()
                 .eq(Article::getStatus, 1)
                 .eq(Article::getIsDeleted, 0);
@@ -131,6 +144,14 @@ public class ArticleService {
         }
         if (top != null) {
             wrapper.eq(Article::getIsTop, top);
+        }
+        if (series != null) {
+            if (series == 0) {
+                // 必须整组 and(...) 包起来，否则 OR 会短路掉上面的 status=1 / is_deleted=0
+                wrapper.and(w -> w.isNull(Article::getSeries).or().eq(Article::getSeries, ""));
+            } else {
+                wrapper.isNotNull(Article::getSeries).ne(Article::getSeries, "");
+            }
         }
         if (categoryIds != null && !categoryIds.isEmpty()) {
             wrapper.in(Article::getCategoryId, categoryIds);
@@ -157,6 +178,7 @@ public class ArticleService {
                 Article::getCategoryId, Article::getCreateTime, Article::getWordCount,
                 // 列表卡片上的日期优先显示「发布时间」，所以要把它一起查出来
                 Article::getPublishAt,
+                Article::getSeries,
                 Article::getUserId);
         Page<Article> result = articleMapper.selectPage(new Page<>(Math.max(1, pageNum), Math.max(1, Math.min(100, pageSize))), wrapper);
         attachContentSnippets(result, keyword);
@@ -423,7 +445,9 @@ public class ArticleService {
         // 没选分类也不算「没分类」：统一归到内置的「未建档文章」，避免出现裸的 null
         Long categoryId = dto.getCategoryId() != null ? dto.getCategoryId() : defaultCategoryId();
         article.setCategoryId(categoryId);
-        article.setSeries(dto.getSeries());
+        // 系列名去首尾空白，空串统一存 NULL（「不属于任何系列」只有一种表示）
+        String series = SeriesService.normalizeName(dto.getSeries());
+        article.setSeries(series);
         article.setIsTop(dto.getIsTop() != null ? dto.getIsTop() : 0);
         // 精品只能由超管设置：非超管传上来的值在这里被丢弃，落库恒为 0
         Integer featured = gateFeatured(dto.getIsFeatured());
@@ -442,6 +466,10 @@ public class ArticleService {
 
         syncTags(article.getId(), dto.getTagIds());
         adjustCategoryCount(categoryId, 1);
+        // 系列不存在则自动建行（系列元信息可稍后在后台补）
+        if (series != null) {
+            seriesService.ensureExists(series);
+        }
         attachSavedVersion(article);
         return article;
     }
@@ -464,6 +492,7 @@ public class ArticleService {
         Integer originalStatus = article.getStatus();
         String oldTitle = article.getTitle();
         Long oldCategoryId = article.getCategoryId();
+        String oldSeries = article.getSeries();
 
         // 正文用「不传即不改」的语义：避免第三方调用漏传 contentMd 时把正文清空
         String nextContent = dto.getContentMd() != null ? dto.getContentMd() : article.getContentMd();
@@ -479,7 +508,17 @@ public class ArticleService {
         // 同 create：清空分类也归入「未建档文章」，而不是留一个 null
         Long nextCategoryId = dto.getCategoryId() != null ? dto.getCategoryId() : defaultCategoryId();
         article.setCategoryId(nextCategoryId);
-        if (dto.getSeries() != null) article.setSeries(dto.getSeries());
+        // 系列：不传 = 不改动；传空串 = 移出系列。换系列时旧的系列内排序作废，新系列不存在则自动建行
+        if (dto.getSeries() != null) {
+            String nextSeries = SeriesService.normalizeName(dto.getSeries());
+            article.setSeries(nextSeries);
+            if (!Objects.equals(oldSeries, nextSeries)) {
+                article.setSeriesOrder(null);
+                if (nextSeries != null) {
+                    seriesService.ensureExists(nextSeries);
+                }
+            }
+        }
         article.setWordCount(WordCounter.count(nextContent));
         if (dto.getIsTop() != null) {
             article.setIsTop(dto.getIsTop());
@@ -616,6 +655,8 @@ public class ArticleService {
         article.setSummary(dto.getSummary());
         article.setCover(dto.getCover());
         article.setCategoryId(dto.getCategoryId() != null ? dto.getCategoryId() : defaultCategoryId());
+        String series = SeriesService.normalizeName(dto.getSeries());
+        article.setSeries(series);
         article.setWordCount(WordCounter.count(content));
         article.setUserId(userId);
         article.setStatus(submit ? STATUS_PENDING : STATUS_DRAFT);
@@ -631,6 +672,9 @@ public class ArticleService {
         }
         syncTags(article.getId(), dto.getTagIds());
         adjustCategoryCount(article.getCategoryId(), 1);
+        if (series != null) {
+            seriesService.ensureExists(series);
+        }
         attachSavedVersion(article);
         return article;
     }
@@ -665,6 +709,7 @@ public class ArticleService {
         int current = article.getStatus() == null ? STATUS_DRAFT : article.getStatus();
         String oldTitle = article.getTitle();
         Long oldCategoryId = article.getCategoryId();
+        String oldSeries = article.getSeries();
         String nextContent = dto.getContentMd() != null ? dto.getContentMd() : article.getContentMd();
         if (submit && StrUtil.isBlank(nextContent)) {
             throw new BusinessException(400, "提交审核前请先写正文");
@@ -681,6 +726,17 @@ public class ArticleService {
         if (dto.getCover() != null) article.setCover(dto.getCover());
         Long nextCategoryId = dto.getCategoryId() != null ? dto.getCategoryId() : defaultCategoryId();
         article.setCategoryId(nextCategoryId);
+        // 作者端同样支持选系列（下拉来自公开系列列表 / 可输入新系列名）
+        if (dto.getSeries() != null) {
+            String nextSeries = SeriesService.normalizeName(dto.getSeries());
+            article.setSeries(nextSeries);
+            if (!Objects.equals(oldSeries, nextSeries)) {
+                article.setSeriesOrder(null);
+                if (nextSeries != null) {
+                    seriesService.ensureExists(nextSeries);
+                }
+            }
+        }
         article.setWordCount(WordCounter.count(nextContent));
 
         // slug 策略与后台一致：只有草稿会跟随标题重生成，待审/已发布一律不动 URL，
@@ -917,6 +973,7 @@ public class ArticleService {
         forceSnapshot(article, editorId);
 
         Long oldCategoryId = article.getCategoryId();
+        String oldSeries = article.getSeries();
         article.setTitle(revision.getTitle());
         article.setContentMd(revision.getContentMd());
         article.setSummary(revision.getSummary());
@@ -925,7 +982,14 @@ public class ArticleService {
         Long restoredCategoryId = revision.getCategoryId() != null
                 ? revision.getCategoryId() : defaultCategoryId();
         article.setCategoryId(restoredCategoryId);
-        article.setSeries(revision.getSeries());
+        String restoredSeries = SeriesService.normalizeName(revision.getSeries());
+        article.setSeries(restoredSeries);
+        if (!Objects.equals(oldSeries, restoredSeries)) {
+            article.setSeriesOrder(null);
+            if (restoredSeries != null) {
+                seriesService.ensureExists(restoredSeries);
+            }
+        }
         article.setWordCount(WordCounter.count(revision.getContentMd()));
         articleMapper.saveEditedFields(article);
 
@@ -1012,7 +1076,8 @@ public class ArticleService {
         if (promoted > 0) {
             afterCommit(() -> {
                 try {
-                    redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE, ArticleCacheKeys.SERIES));
+                    redisTemplate.delete(List.of(ArticleCacheKeys.ARCHIVE,
+                            ArticleCacheKeys.SERIES, ArticleCacheKeys.SERIES_LIST));
                 } catch (RuntimeException e) {
                     log.warn("定时发布已提交，归档缓存清理失败", e);
                 }
@@ -1232,7 +1297,8 @@ public class ArticleService {
         article.setContentMd(parsed.body());
         article.setSummary(meta.get("summary"));
         article.setCover(meta.get("cover"));
-        article.setSeries(meta.get("series"));
+        String importedSeries = SeriesService.normalizeName(meta.get("series"));
+        article.setSeries(importedSeries);
         // front-matter 里没写分类（或写了库中不存在的分类）→ 归入「未建档文章」
         Long importedCategoryId = resolveCategoryByName(meta.get("category"));
         article.setCategoryId(importedCategoryId != null ? importedCategoryId : defaultCategoryId());
@@ -1245,6 +1311,9 @@ public class ArticleService {
 
         syncTags(article.getId(), resolveTagIdsByName(FrontMatter.splitList(meta.get("tags"))));
         adjustCategoryCount(article.getCategoryId(), 1);
+        if (importedSeries != null) {
+            seriesService.ensureExists(importedSeries);
+        }
         return article;
     }
 

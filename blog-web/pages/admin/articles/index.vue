@@ -19,6 +19,8 @@
     <div v-if="selectedIds.length > 0" class="bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 mb-4 flex items-center gap-4 text-sm flex-wrap">
       <span class="text-primary-600 dark:text-primary-400 font-medium">已选 {{ selectedIds.length }} 篇</span>
       <button @click="handleBatchExport" class="px-3 py-1.5 bg-green-500 text-white rounded-lg hover:bg-green-600 transition text-xs">批量导出</button>
+      <button @click="openAssign('add')" class="px-3 py-1.5 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 rounded-lg hover:opacity-85 transition text-xs">加入系列</button>
+      <button @click="openAssign('remove')" class="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg hover:border-primary-400 hover:text-primary-600 transition text-xs">移出系列</button>
       <button @click="handleBatchDelete" class="px-3 py-1.5 bg-red-500 text-white rounded-lg hover:bg-red-600 transition text-xs">批量删除</button>
       <button @click="selectedIds = []" class="text-gray-400 hover:text-gray-600 transition text-xs">取消选择</button>
     </div>
@@ -45,6 +47,7 @@
                 <input type="checkbox" :checked="isAllSelected" @change="toggleAll" class="rounded" aria-label="全选" />
               </th>
               <th class="px-4 py-3 text-left">标题</th>
+              <th class="px-4 py-3 text-left w-28">系列</th>
               <th class="px-4 py-3 text-left w-24">状态</th>
               <th class="px-4 py-3 text-left w-20">阅读</th>
               <th class="px-4 py-3 text-left w-36">时间</th>
@@ -60,6 +63,10 @@
                 <span v-if="a.isTop" class="text-red-500 text-xs mr-1">[置顶]</span>
                 <span v-if="a.isFeatured" class="text-primary-600 dark:text-primary-400 text-xs mr-1">[精品]</span>
                 {{ a.title }}
+              </td>
+              <td class="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+                <span v-if="a.series">{{ a.series }}</span>
+                <span v-else class="text-gray-300 dark:text-gray-600">—</span>
               </td>
               <td class="px-4 py-3">
                 <span :class="statusCls(a.status)" class="text-xs">{{ statusLabel(a.status) }}</span>
@@ -94,6 +101,33 @@
     </div>
 
     <Pagination v-if="totalPages > 1" :current="pageNum" :total="totalPages" @change="pageNum = $event" />
+
+    <!-- 批量加入 / 移出系列：加入时可直接选已有系列，也可输入新名字（后端会自动建系列） -->
+    <div v-if="assignMode" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4"
+      @click.self="assignMode = ''">
+      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-sm">
+        <h2 class="text-base font-bold mb-1">{{ assignMode === 'add' ? '加入系列' : '移出系列' }}</h2>
+        <p class="text-xs text-gray-500 mb-3">
+          已选 {{ selectedIds.length }} 篇。
+          <template v-if="assignMode === 'add'">输入已有系列名或新系列名；换系列会清掉原来的手动排序。</template>
+          <template v-else>这些文章会从各自所在的系列移出，文章本身不受影响。</template>
+        </p>
+        <template v-if="assignMode === 'add'">
+          <input v-model="assignSeriesName" list="assign-series-options" placeholder="系列名（可选已有或输入新的）"
+            aria-label="系列名" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          <datalist id="assign-series-options">
+            <option v-for="s in seriesOptions" :key="s.id" :value="s.name"></option>
+          </datalist>
+        </template>
+        <div class="flex justify-end gap-2 mt-4">
+          <button @click="assignMode = ''" class="px-4 py-2 border rounded text-sm dark:border-gray-600">取消</button>
+          <button @click="submitAssign" :disabled="assigning"
+            class="px-4 py-2 bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 rounded text-sm disabled:opacity-50 transition">
+            {{ assigning ? '提交中…' : '确定' }}
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- 驳回理由：必须填，作者才知道该改什么。
          用页面内的弹窗而不是 window.prompt —— 后者样式丑、移动端体验差，还可能被浏览器拦。 -->
@@ -345,6 +379,56 @@ async function handleExportOne(a: any) {
     toast('导出完成', 'success')
   } catch (e: any) {
     toast('导出失败: ' + (e.message || '未知错误'), 'error')
+  }
+}
+
+/* ---------------- 批量设置系列 ---------------- */
+const assignMode = ref<'' | 'add' | 'remove'>('')
+const assignSeriesName = ref('')
+const assigning = ref(false)
+const seriesOptions = ref<any[]>([])
+
+async function loadSeriesOptions() {
+  try {
+    const res = await get<any>('/series/list')
+    if (res?.code === 200) seriesOptions.value = res.data || []
+  } catch { /* 下拉候选失败不影响手输新系列名 */ }
+}
+
+function openAssign(mode: 'add' | 'remove') {
+  if (!selectedIds.value.length) return
+  assignMode.value = mode
+  assignSeriesName.value = ''
+  if (mode === 'add') void loadSeriesOptions()
+}
+
+async function submitAssign() {
+  if (!assignMode.value || assigning.value) return
+  const name = assignMode.value === 'add' ? assignSeriesName.value.trim() : ''
+  if (assignMode.value === 'add' && !name) {
+    toast('请输入系列名', 'error')
+    return
+  }
+  assigning.value = true
+  try {
+    const res: any = await post('/article/series/assign', {
+      articleIds: selectedIds.value,
+      seriesName: name
+    })
+    // 业务异常是 HTTP 200 + code=400，必须自判 code
+    if (res?.code !== 200) {
+      toast('设置失败: ' + (res?.message || `code ${res?.code}`), 'error')
+      return
+    }
+    toast(assignMode.value === 'add' ? `已将 ${res.data ?? selectedIds.value.length} 篇加入系列` : '已移出系列', 'success')
+    assignMode.value = ''
+    selectedIds.value = []
+    fetchList()
+    try { await purgeCache() } catch { /* 清缓存失败不影响设置结果 */ }
+  } catch (e: any) {
+    toast('设置失败: ' + (e.message || '未知错误'), 'error')
+  } finally {
+    assigning.value = false
   }
 }
 

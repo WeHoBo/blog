@@ -65,6 +65,13 @@ class OperationLogAuditCoverageTest {
                 "AccountController.bindPhone",
                 "AuthController.updateProfile",
                 "OAuthController.exchange",
+                // 第 5 组：系列管理 / 文章归属系列（2026-12-20）
+                "AdminSeriesController.create",
+                "AdminSeriesController.update",
+                "AdminSeriesController.delete",
+                "AdminSeriesController.setFeatured",
+                "AdminSeriesController.order",
+                "ArticleController.assignSeries",
         };
         for (String sig : required) {
             assertTrue(p.contains(sig), "切点缺少: " + sig);
@@ -134,6 +141,18 @@ class OperationLogAuditCoverageTest {
         assertEquals("user", service.targetTypeOf("AccountController", "login"));
         assertEquals("user", service.targetTypeOf("AuthController", "updateProfile"));
         assertEquals("user", service.targetTypeOf("OAuthController", "exchange"));
+    }
+
+    @Test
+    void actionOf_mapsSeriesActions() {
+        assertEquals("新增系列", service.actionOf("AdminSeriesController", "create", "series", true));
+        assertEquals("修改系列", service.actionOf("AdminSeriesController", "update", "series", true));
+        assertEquals("删除系列（失败）", service.actionOf("AdminSeriesController", "delete", "series", false));
+        assertEquals("设置精品系列", service.actionOf("AdminSeriesController", "setFeatured", "series", true));
+        assertEquals("调整系列文章顺序", service.actionOf("AdminSeriesController", "order", "series", true));
+        assertEquals("批量设置文章系列", service.actionOf("ArticleController", "assignSeries", "article", true));
+        assertEquals("series", service.targetTypeOf("AdminSeriesController", "delete"));
+        assertEquals("article", service.targetTypeOf("ArticleController", "assignSeries"));
     }
 
     @Test

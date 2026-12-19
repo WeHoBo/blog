@@ -3,6 +3,7 @@ package com.blog.front.service;
 import com.blog.common.dto.Result;
 import com.blog.common.entity.ApplyQuestion;
 import com.blog.common.entity.Article;
+import com.blog.common.entity.ArticleSeries;
 import com.blog.common.entity.Category;
 import com.blog.common.entity.Comment;
 import com.blog.common.entity.FriendLink;
@@ -140,7 +141,14 @@ public class OperationLogService {
             "execution(* com.blog.front.controller.AccountController.changePassword(..)) || " +
             "execution(* com.blog.front.controller.AccountController.bindPhone(..)) || " +
             "execution(* com.blog.front.controller.AuthController.updateProfile(..)) || " +
-            "execution(* com.blog.front.controller.OAuthController.exchange(..))")
+            "execution(* com.blog.front.controller.OAuthController.exchange(..)) || " +
+            // —— 第 5 组：系列管理 / 文章归属系列（2026-12-20 系列功能）——
+            "execution(* com.blog.front.controller.AdminSeriesController.create(..)) || " +
+            "execution(* com.blog.front.controller.AdminSeriesController.update(..)) || " +
+            "execution(* com.blog.front.controller.AdminSeriesController.delete(..)) || " +
+            "execution(* com.blog.front.controller.AdminSeriesController.setFeatured(..)) || " +
+            "execution(* com.blog.front.controller.AdminSeriesController.order(..)) || " +
+            "execution(* com.blog.front.controller.ArticleController.assignSeries(..))")
     public void writeOperations() {
     }
 
@@ -285,6 +293,13 @@ public class OperationLogService {
             case "AccountController#bindPhone" -> "绑定手机号";
             case "AuthController#updateProfile" -> "修改个人资料";
             case "OAuthController#exchange" -> "第三方登录";
+            // 第 5 组：系列
+            case "AdminSeriesController#create" -> "新增系列";
+            case "AdminSeriesController#update" -> "修改系列";
+            case "AdminSeriesController#delete" -> "删除系列";
+            case "AdminSeriesController#setFeatured" -> "设置精品系列";
+            case "AdminSeriesController#order" -> "调整系列文章顺序";
+            case "ArticleController#assignSeries" -> "批量设置文章系列";
             default -> {
                 // 新增切点但忘了写动作名时，至少落到可读的通用名，不绝写错类
                 if ("CommentAdminController".equals(declaring) && "handleReport".equals(method)) {
@@ -329,6 +344,9 @@ public class OperationLogService {
                 || "OAuthController".equals(declaring)) {
             return "user";
         }
+        if ("AdminSeriesController".equals(declaring)) {
+            return "series";
+        }
         return "article";
     }
 
@@ -355,6 +373,9 @@ public class OperationLogService {
             }
             if (r.getData() instanceof ApplyQuestion question) {
                 return question.getId();
+            }
+            if (r.getData() instanceof ArticleSeries series) {
+                return series.getId();
             }
         }
         for (Object arg : args) {

@@ -1072,43 +1072,8 @@ html[data-has-wallpaper="1"][data-wallpaper="banner"] #site-main.home-banner { p
   .nav-pill { transition: opacity .2s ease; }
 }
 
-/* ---- 晴岚（studio）顶部导航（2026-12-16）----
-   对照参考稿：导航条在顶部、当前项橙色文字 + 底部短横线（不是墨色胶囊）；
-   下滚收成悬浮长胶囊由 Header 自带的 pill 状态机负责，这里只管静态外观。 */
+/* ---- 晴岚（studio）页面底色（2026-12-19：顶部导航回归通用样式——玻璃外胶囊 + 墨色滑动胶囊，不再单独覆盖）---- */
 html[data-skin='studio']:not(.dark) { --page-bg: hsl(220 33% 97%); }
-html[data-skin='studio'] .site-navigation:not(.rounded-full) {
-  background: rgb(255 255 255 / .88);
-  -webkit-backdrop-filter: blur(14px) saturate(130%);
-  backdrop-filter: blur(14px) saturate(130%);
-  border-bottom-color: rgb(15 23 42 / .06);
-}
-.dark[data-skin='studio'] .site-navigation:not(.rounded-full) {
-  background: rgb(15 23 42 / .84);
-  border-bottom-color: rgb(255 255 255 / .06);
-}
-html[data-skin='studio'] .site-navigation .site-nav-links {
-  background: transparent;
-  padding: 0;
-  gap: .2rem;
-}
-/* 当前项的底交给橙色短横线，旧的墨色玻璃胶囊在晴岚下隐藏（后台侧栏不受影响） */
-html[data-skin='studio'] .site-navigation .site-nav-links .nav-pill { display: none; }
-html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page'] {
-  color: hsl(var(--ph) 68% 46%);
-  font-weight: 600;
-}
-html[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page']::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -.3rem;
-  width: 1.4rem;
-  height: 2px;
-  border-radius: 2px;
-  transform: translateX(-50%);
-  background: currentColor;
-}
-.dark[data-skin='studio'] .site-navigation .site-nav-links a[aria-current='page'] { color: hsl(var(--ph) 72% 64%); }
 @media (prefers-reduced-motion: reduce) {
   .site-navigation { transition: none; }
 }

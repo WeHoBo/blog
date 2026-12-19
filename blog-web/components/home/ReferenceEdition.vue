@@ -1,6 +1,34 @@
 <template>
   <div :data-reference-layout="edition" class="edition">
     <section v-if="listing" class="edition-listing" data-article-stream>
+      <!-- 所有文章列表态：系列置顶成组，可内联展开成员；系列成员已由 series=0 排除 -->
+      <section v-if="seriesList.length" class="series-block" aria-label="系列文章">
+        <div class="section-heading"><h2>系列文章</h2><span class="series-count">{{ seriesList.length }} 个系列</span></div>
+        <article v-for="s in seriesList" :key="s.id" class="series-item">
+          <div class="series-item-head">
+            <NuxtLink :to="seriesPath(s)" class="series-item-main">
+              <strong>{{ s.name }} <em v-if="isFeaturedSeries(s)" class="series-pin">精品</em></strong>
+              <small>系列 · {{ s.count || 0 }} 篇</small>
+              <p v-if="s.description">{{ s.description }}</p>
+            </NuxtLink>
+            <button type="button" class="subtle-button" :aria-expanded="expandedSeries === seriesKey(s)" @click="toggleSeries(s)">
+              {{ expandedSeries === seriesKey(s) ? '收起文章' : '展开文章' }}
+            </button>
+          </div>
+          <div v-if="expandedSeries === seriesKey(s)" class="series-members">
+            <p v-if="seriesMembersLoading" class="blank">加载中…</p>
+            <p v-else-if="seriesMembersError" class="blank">{{ seriesMembersError }}</p>
+            <template v-else>
+              <NuxtLink v-for="(m, mi) in seriesMembers" :key="m.id" :to="articlePath(m)" class="series-member">
+                <span class="series-member-no">{{ String(mi + 1).padStart(2, '0') }}</span>
+                <strong>{{ m.title }}</strong>
+                <time>{{ (m.publishAt || m.createTime || '').slice(0, 10) }}</time>
+              </NuxtLink>
+              <p v-if="!seriesMembers.length" class="blank">这个系列还没有已发布的文章</p>
+            </template>
+          </div>
+        </article>
+      </section>
       <header class="listing-head">
         <div><h1>{{ filtered ? title : '文章列表' }}</h1><p v-if="!feed.pending && !feed.error">共 {{ feed.total }} 篇文章</p></div>
         <div class="list-actions">
@@ -53,6 +81,18 @@
           </div>
         </template>
       </header>
+
+      <!-- 系列模块（拾光手记 / 山岚书架 / 暖纸）：系列成员不在时间流里单独出现 -->
+      <section v-if="seriesList.length" class="edition-series paper" aria-label="系列文章">
+        <div class="section-heading"><h2>系列文章</h2><NuxtLink :to="listPath">全部系列 <span aria-hidden="true">→</span></NuxtLink></div>
+        <div class="series-strip">
+          <NuxtLink v-for="s in seriesList" :key="s.id" :to="seriesPath(s)" class="series-card">
+            <strong>{{ s.name }} <em v-if="isFeaturedSeries(s)" class="series-pin">精品</em></strong>
+            <small>{{ s.count || 0 }} 篇</small>
+            <p v-if="s.description">{{ s.description }}</p>
+          </NuxtLink>
+        </div>
+      </section>
 
       <dl v-if="edition === 'platform'" class="station-stats" aria-label="站点统计">
         <div v-for="metric in metrics" :key="metric.label" class="paper">
@@ -119,12 +159,15 @@ import type { ReferenceLayout } from '~/composables/useSkin'
 import { taxonomyPath, type TaxonomyItem } from '~/utils/taxonomy'
 import { ossImage } from '~/utils/image'
 import { articlePath } from '~/utils/articlePath'
+import { isFeaturedSeries, seriesKey, seriesPath } from '~/utils/series'
 
 type Feed = ReturnType<typeof useHomeFeed>
 const props = defineProps<{
   edition: ReferenceLayout; feed: Feed; featured: Feed; pinned: Feed; categories: TaxonomyItem[]; tags: TaxonomyItem[];
   tagTotal: number; listing: boolean; filtered: boolean; title: string; keyword: string; emptyText: string;
   siteName: string; siteDesc: string; bloggerName: string; bloggerBio: string; bloggerAvatar?: string; writePath: string
+  /** 公开系列列表（/series/list） */
+  series?: any[]
   /** 作者栏要显示的人（登录=自己 / 访客=站点博主），由 index.vue 的 cardAuthor 算好传入 */
   author: {
     pending: boolean; isMe: boolean; name: string; bio: string
@@ -161,6 +204,51 @@ const avatarSrc = computed(() => {
   const a = props.author.avatar
   return a && a !== failedAvatar.value ? a : ''
 })
+/* ---------------- 系列模块 / 列表态内联展开 ---------------- */
+const { get } = useApi()
+const seriesList = computed<any[]>(() => props.series || [])
+const expandedSeries = ref('')
+const seriesMembers = ref<any[]>([])
+const seriesMembersLoading = ref(false)
+const seriesMembersError = ref('')
+const seriesMembersCache = ref<Record<string, any[]>>({})
+
+function toggleSeries(s: any) {
+  const key = seriesKey(s)
+  if (expandedSeries.value === key) {
+    expandedSeries.value = ''
+    return
+  }
+  expandedSeries.value = key
+  seriesMembers.value = seriesMembersCache.value[key] || []
+  seriesMembersError.value = ''
+  void loadSeriesMembers(s)
+}
+
+async function loadSeriesMembers(s: any) {
+  const key = seriesKey(s)
+  if (seriesMembersCache.value[key]) {
+    if (expandedSeries.value === key) {
+      seriesMembers.value = seriesMembersCache.value[key]
+      seriesMembersError.value = ''
+    }
+    return
+  }
+  seriesMembersLoading.value = true
+  seriesMembersError.value = ''
+  try {
+    const res = await get<any>(`/series/${encodeURIComponent(key)}`)
+    if (res?.code !== 200 || !res.data) throw new Error(res?.message || '读取系列失败')
+    const list = res.data.articles || []
+    seriesMembersCache.value = { ...seriesMembersCache.value, [key]: list }
+    if (expandedSeries.value === key) seriesMembers.value = list
+  } catch (e: any) {
+    if (expandedSeries.value === key) seriesMembersError.value = e?.message || '读取系列失败'
+  } finally {
+    if (expandedSeries.value === key) seriesMembersLoading.value = false
+  }
+}
+
 const topCategories = computed(() => props.categories.filter(c => !c.parentId).slice(0, 7))
 const year = new Date().getFullYear()
 const listPath = { path: '/', query: { view: 'articles' } }
@@ -289,6 +377,33 @@ const metrics = computed(() => [
 .station-category strong { font-size:.85rem; overflow-wrap:anywhere; }
 .station-category small { margin-top:.2rem; }
 .edition-listing { padding:clamp(1rem,2vw,2rem); }
+
+/* 系列模块（参考版式）：沿用暖纸/拾光手记的纸面与描边变量 */
+.edition-series { margin-top:.85rem; padding:clamp(.85rem,1.3vw,1.2rem); }
+.series-count { font-size:.74rem; color:var(--edition-sub); }
+.series-strip { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.65rem; margin-top:.55rem; }
+.series-card {
+  display:grid; gap:.18rem; padding:.7rem .8rem; border:1px solid var(--edition-edge);
+  border-radius:10px; background:var(--edition-paper); transition:border-color .15s ease;
+}
+.series-card:hover { border-color:var(--edition-accent); }
+.series-card strong, .series-item-main strong { display:flex; align-items:center; gap:.35rem; font-size:.86rem; font-weight:700; color:var(--edition-ink); overflow-wrap:anywhere; }
+.series-card small, .series-item-main small { font-size:.7rem; color:var(--edition-sub); }
+.series-card p, .series-item-main p { margin-top:.15rem; font-size:.75rem; line-height:1.5; color:var(--edition-sub); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.series-pin {
+  flex:none; font-style:normal; font-size:.62rem; font-weight:650; padding:.06rem .38rem;
+  border-radius:.32rem; color:var(--edition-accent); background:var(--edition-soft);
+}
+.series-block { display:grid; gap:.6rem; padding-bottom:1rem; margin-bottom:1rem; border-bottom:1px solid var(--edition-edge); }
+.series-item { border:1px solid var(--edition-edge); border-radius:10px; background:var(--edition-paper); padding:.65rem .75rem; }
+.series-item-head { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
+.series-item-main { flex:1; min-width:0; display:grid; gap:.12rem; }
+.series-members { margin-top:.55rem; padding-top:.45rem; border-top:1px dashed var(--edition-edge); display:grid; gap:.1rem; }
+.series-member { display:flex; align-items:center; gap:.6rem; padding:.38rem .2rem; border-radius:.45rem; }
+.series-member:hover { background:var(--edition-soft); }
+.series-member-no { flex:none; font-size:.68rem; color:var(--edition-sub); font-variant-numeric:tabular-nums; }
+.series-member strong { flex:1; min-width:0; font-size:.82rem; font-weight:550; color:var(--edition-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.series-member time { flex:none; font-size:.68rem; color:var(--edition-sub); font-variant-numeric:tabular-nums; }
 .listing-head { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:.8rem; margin-bottom:1.25rem; }
 .listing-head h1 { font-size:clamp(1.6rem,2.5vw,2.2rem); }
 .listing-head p,.blank { color:var(--edition-sub); font-size:.84rem; margin:.4rem 0; }
