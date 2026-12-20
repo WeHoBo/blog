@@ -16,131 +16,109 @@
       </button>
     </AdminPageHeader>
 
-    <!-- 评论列表 -->
+    <!-- 全部评论：信息流（2026-12-20 改版）——头像 + 昵称/时间 + 内容 + 所属文章，不再用 6 列表格 -->
     <div v-if="tab === 'comments'">
-      <div class="flex flex-wrap gap-3 mb-4">
-        <input
-          v-model="keyword"
-          @keyup.enter="search"
-          placeholder="搜索评论内容"
-          aria-label="搜索评论内容"
-          class="px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm w-56"
-        />
-        <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-          <input v-model="onlyReported" type="checkbox" @change="search" />
-          只看被举报
-        </label>
-        <button @click="search" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">搜索</button>
-      </div>
-
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[860px] text-sm">
-            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-              <tr>
-                <th class="px-4 py-3 text-left">评论内容</th>
-                <th class="px-4 py-3 text-left w-48">文章</th>
-                <th class="px-4 py-3 text-left w-32">评论者</th>
-                <th class="px-4 py-3 text-left w-36">时间</th>
-                <th class="px-4 py-3 text-left w-20">举报</th>
-                <th class="px-4 py-3 text-left w-20">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="!loading && comments.length === 0">
-                <td colspan="6" class="px-4 py-10 text-center text-gray-400">没有符合条件的评论</td>
-              </tr>
-              <tr
-                v-for="c in comments"
-                :key="c.id"
-                class="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 align-top"
-              >
-                <td class="px-4 py-3">
-                  <p class="text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words max-w-xl">{{ c.content }}</p>
-                  <span v-if="c.status !== 1" class="text-xs text-amber-500">（状态 {{ c.status }}，前台不展示）</span>
-                </td>
-                <td class="px-4 py-3 text-gray-500 dark:text-gray-400">
-                  <NuxtLink :to="`/article/${c.articleId}`" target="_blank" class="hover:text-primary-600 line-clamp-2">
-                    {{ c.articleTitle }}
-                  </NuxtLink>
-                </td>
-                <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ c.nickname || c.username || '—' }}</td>
-                <td class="px-4 py-3 text-gray-400 text-xs">{{ fmt(c.createTime) }}</td>
-                <td class="px-4 py-3">
-                  <span v-if="c.reportCount > 0" class="text-xs">
-                    <span :class="c.pendingReportCount > 0 ? 'text-red-500 font-medium' : 'text-gray-400'">
-                      {{ c.reportCount }} 次
-                    </span>
-                    <span v-if="c.pendingReportCount > 0" class="text-red-400">（{{ c.pendingReportCount }} 待处理）</span>
-                  </span>
-                  <span v-else class="text-xs text-gray-300">—</span>
-                </td>
-                <td class="px-4 py-3">
-                  <button @click="removeComment(c)" class="text-red-500 hover:underline text-xs">删除</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div class="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-wrap items-center gap-3 rounded-t-xl">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <Search :size="15" :stroke-width="1.8" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden="true" />
+            <input
+              v-model="keyword"
+              type="search"
+              @keyup.enter="search"
+              placeholder="搜索评论内容"
+              aria-label="搜索评论内容"
+              class="w-full h-9 pl-9 pr-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm"
+            />
+          </div>
+          <label class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 cursor-pointer">
+            <input v-model="onlyReported" type="checkbox" @change="search" />
+            只看被举报
+          </label>
+          <button @click="search" class="h-9 px-4 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">搜索</button>
+          <span class="ml-auto text-xs text-gray-400 tabular-nums">共 {{ commentTotal }} 条</span>
         </div>
+
+        <div v-if="loading" class="py-10 text-center text-sm text-gray-400">加载中...</div>
+        <div v-else-if="!comments.length" class="py-12 text-center text-sm text-gray-400">没有符合条件的评论</div>
+        <ul v-else class="divide-y divide-gray-100 dark:divide-gray-700">
+          <li v-for="c in comments" :key="c.id" class="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50/70 dark:hover:bg-gray-700/20 transition-colors">
+            <span class="w-9 h-9 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-medium flex items-center justify-center shrink-0 overflow-hidden" aria-hidden="true">
+              <img v-if="c.avatar" :src="ossImage(c.avatar, { w: 72 })" alt="" class="w-full h-full object-cover" loading="lazy" />
+              <template v-else>{{ initialOf(c) }}</template>
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-medium text-gray-800 dark:text-gray-100">{{ c.nickname || c.username || '匿名' }}</span>
+                <span class="text-[11px] text-gray-400 tabular-nums">{{ fmt(c.createTime) }}</span>
+                <span v-if="c.status !== 1" class="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">状态 {{ c.status }}，前台不展示</span>
+                <span v-if="c.reportCount > 0" class="text-[11px] px-1.5 py-0.5 rounded"
+                  :class="c.pendingReportCount > 0 ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'">
+                  举报 {{ c.reportCount }}<template v-if="c.pendingReportCount > 0">（{{ c.pendingReportCount }} 待处理）</template>
+                </span>
+              </div>
+              <p class="mt-1 text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words leading-relaxed">{{ c.content }}</p>
+              <div class="mt-1.5 flex items-center gap-1.5 text-xs text-gray-400 min-w-0">
+                <FileText :size="12" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
+                <NuxtLink :to="`/article/${c.articleId}`" target="_blank" class="truncate hover:text-primary-600 transition">{{ c.articleTitle || '（文章已删除）' }}</NuxtLink>
+              </div>
+            </div>
+            <button @click="removeComment(c)" title="删除评论" :aria-label="`删除 ${c.nickname || c.username || '匿名'} 的评论`"
+              class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+              <Trash2 :size="16" :stroke-width="1.8" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
         <Pagination :current="pageNum" :total="totalPages" @change="p => { pageNum = p; fetchComments() }" />
       </div>
     </div>
 
-    <!-- 举报列表 -->
+    <!-- 举报：同样按信息流展示，处理动作只有「删除评论 / 忽略」 -->
     <div v-else>
-      <div class="flex gap-2 mb-4">
+      <div class="flex flex-wrap gap-2 mb-4">
         <button
           v-for="opt in reportStatusOptions"
           :key="String(opt.value)"
           @click="reportStatus = opt.value; reportPage = 1; fetchReports()"
-          :class="reportStatus === opt.value ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'"
+          :class="reportStatus === opt.value ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700'"
           class="px-3 py-1.5 rounded-lg text-xs transition"
         >{{ opt.label }}</button>
+        <span class="ml-auto self-center text-xs text-gray-400 tabular-nums">共 {{ reportTotal }} 条</span>
       </div>
 
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full min-w-[860px] text-sm">
-            <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-              <tr>
-                <th class="px-4 py-3 text-left">被举报评论</th>
-                <th class="px-4 py-3 text-left w-44">文章</th>
-                <th class="px-4 py-3 text-left w-28">举报人</th>
-                <th class="px-4 py-3 text-left w-24">原因</th>
-                <th class="px-4 py-3 text-left w-36">时间</th>
-                <th class="px-4 py-3 text-left w-32">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="!loading && reports.length === 0">
-                <td colspan="6" class="px-4 py-10 text-center text-gray-400">没有举报记录</td>
-              </tr>
-              <tr
-                v-for="r in reports"
-                :key="r.id"
-                class="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 align-top"
-              >
-                <td class="px-4 py-3">
-                  <p v-if="r.commentContent" class="text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words max-w-xl">{{ r.commentContent }}</p>
-                  <p v-else class="text-gray-400 text-xs">（评论已被删除）</p>
-                </td>
-                <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ r.articleTitle }}</td>
-                <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ r.reporterNickname || '—' }}</td>
-                <td class="px-4 py-3">
-                  <span class="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-xs">{{ r.reason }}</span>
-                </td>
-                <td class="px-4 py-3 text-gray-400 text-xs">{{ fmt(r.createTime) }}</td>
-                <td class="px-4 py-3 whitespace-nowrap">
-                  <template v-if="r.status === 0">
-                    <button @click="handleReport(r, 'delete')" class="text-red-500 hover:underline text-xs mr-3">删除评论</button>
-                    <button @click="handleReport(r, 'ignore')" class="text-gray-500 hover:underline text-xs">忽略</button>
-                  </template>
-                  <span v-else class="text-xs text-gray-400">{{ r.status === 1 ? '已忽略' : '评论已删除' }}</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
+        <div v-if="loading" class="py-10 text-center text-sm text-gray-400">加载中...</div>
+        <div v-else-if="!reports.length" class="py-12 text-center text-sm text-gray-400">没有举报记录</div>
+        <ul v-else class="divide-y divide-gray-100 dark:divide-gray-700">
+          <li v-for="r in reports" :key="r.id" class="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50/70 dark:hover:bg-gray-700/20 transition-colors">
+            <span class="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 text-xs font-medium flex items-center justify-center shrink-0" aria-hidden="true">
+              {{ (r.reporterNickname || '匿').slice(0, 1).toUpperCase() }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-medium text-gray-800 dark:text-gray-100">{{ r.reporterNickname || '匿名' }}</span>
+                <span class="text-[11px] text-gray-400">举报</span>
+                <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">{{ r.reason }}</span>
+                <span class="text-[11px] text-gray-400 tabular-nums">{{ fmt(r.createTime) }}</span>
+              </div>
+              <div class="mt-1.5 rounded-lg bg-gray-50 dark:bg-white/5 px-3 py-2">
+                <p v-if="r.commentContent" class="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words leading-relaxed">{{ r.commentContent }}</p>
+                <p v-else class="text-xs text-gray-400">（评论已被删除）</p>
+              </div>
+              <div class="mt-1.5 flex items-center gap-1.5 text-xs text-gray-400 min-w-0">
+                <FileText :size="12" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
+                <span class="truncate">{{ r.articleTitle || '—' }}</span>
+              </div>
+            </div>
+            <div class="shrink-0 flex items-center gap-1.5">
+              <template v-if="r.status === 0">
+                <button @click="handleReport(r, 'ignore')" class="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-600 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition">忽略</button>
+                <button @click="handleReport(r, 'delete')" class="px-2.5 py-1.5 rounded-lg bg-red-500 text-white text-xs hover:bg-red-600 transition">删除评论</button>
+              </template>
+              <span v-else class="text-xs text-gray-400">{{ r.status === 1 ? '已忽略' : '评论已删除' }}</span>
+            </div>
+          </li>
+        </ul>
         <Pagination :current="reportPage" :total="reportPages" @change="p => { reportPage = p; fetchReports() }" />
       </div>
     </div>
@@ -148,6 +126,9 @@
 </template>
 
 <script setup lang="ts">
+import { FileText, Search, Trash2 } from 'lucide-vue-next'
+import { ossImage } from '~/utils/image'
+
 definePageMeta({ middleware: 'admin', layout: 'admin' })
 
 /**
@@ -168,12 +149,14 @@ const loading = ref(false)
 
 const pageNum = ref(1)
 const totalPages = ref(0)
+const commentTotal = ref(0)
 const keyword = ref('')
 const onlyReported = ref(false)
 const comments = ref<any[]>([])
 
 const reportPage = ref(1)
 const reportPages = ref(0)
+const reportTotal = ref(0)
 const reportStatus = ref<number | undefined>(0)
 const reports = ref<any[]>([])
 const pendingReports = ref(0)
@@ -189,6 +172,10 @@ function fmt(v: string) {
   return (v || '').replace('T', ' ').substring(0, 16)
 }
 
+function initialOf(c: any) {
+  return String(c.nickname || c.username || '匿').trim().slice(0, 1).toUpperCase() || '匿'
+}
+
 async function fetchComments() {
   loading.value = true
   try {
@@ -202,6 +189,7 @@ async function fetchComments() {
     }
     comments.value = res.data?.records || []
     totalPages.value = res.data?.pages || 0
+    commentTotal.value = res.data?.total || 0
   } catch (e: any) {
     toast('加载失败：' + (e.message || '未知错误'), 'error')
   } finally {
@@ -221,6 +209,7 @@ async function fetchReports() {
     }
     reports.value = res.data?.records || []
     reportPages.value = res.data?.pages || 0
+    reportTotal.value = res.data?.total || 0
   } catch (e: any) {
     toast('加载失败：' + (e.message || '未知错误'), 'error')
   } finally {

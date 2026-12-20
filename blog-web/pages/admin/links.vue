@@ -1,67 +1,91 @@
 ﻿<template>
   <div>
     <AdminPageHeader class="mb-6">
-      <button @click="openDialog()" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">添加友链</button>
+      <button @click="openDialog()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">
+        <Plus :size="16" :stroke-width="2" aria-hidden="true" />添加友链
+      </button>
     </AdminPageHeader>
 
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[720px] text-sm">
-          <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-            <tr>
-              <th class="px-4 py-3 text-left">名称</th>
-              <th class="px-4 py-3 text-left">链接</th>
-              <th class="px-4 py-3 text-left">描述</th>
-              <th class="px-4 py-3 text-left w-16">排序</th>
-              <th class="px-4 py-3 text-left w-24">状态</th>
-              <th class="px-4 py-3 text-left w-28">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="l in links" :key="l.id" class="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-              <td class="px-4 py-3 font-medium">{{ l.name }}</td>
-              <td class="px-4 py-3 text-gray-400 text-xs truncate max-w-xs">{{ l.url }}</td>
-              <td class="px-4 py-3 text-gray-400 text-xs">{{ l.description }}</td>
-              <td class="px-4 py-3">{{ l.sort }}</td>
-              <td class="px-4 py-3">
-                <span :class="l.status === 1 ? 'text-green-500' : 'text-gray-400'" class="text-xs">{{ l.status === 1 ? '显示' : '隐藏' }}</span>
-              </td>
-              <td class="px-4 py-3 whitespace-nowrap">
-                <button @click="openDialog(l)" class="text-primary-500 hover:underline text-xs mr-3">编辑</button>
-                <button @click="handleDelete(l.id)" class="text-red-500 hover:underline text-xs">删除</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <!-- 友链是「站点名片」：信息短、数量少，2026-12-20 从 6 列表格改成卡片墙 -->
+    <div v-if="!links.length" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 py-12 text-center text-sm text-gray-400">
+      还没有友链，点右上角「添加友链」开始
+    </div>
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <article v-for="l in links" :key="l.id"
+        class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 flex flex-col gap-3 hover:shadow-md transition-shadow">
+        <div class="flex items-start gap-3 min-w-0">
+          <span class="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-sm font-medium flex items-center justify-center" aria-hidden="true">
+            <img v-if="l.avatar" :src="l.avatar" alt="" class="w-full h-full object-cover" loading="lazy" />
+            <template v-else>{{ initialOf(l) }}</template>
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <h3 class="font-semibold text-gray-900 dark:text-gray-100 truncate">{{ l.name }}</h3>
+              <span class="shrink-0 text-[11px] px-1.5 py-0.5 rounded"
+                :class="l.status === 1 ? 'bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'">
+                {{ l.status === 1 ? '显示' : '隐藏' }}
+              </span>
+            </div>
+            <a :href="l.url" target="_blank" rel="noopener noreferrer"
+              class="mt-0.5 flex items-center gap-1 text-xs text-gray-400 hover:text-primary-600 transition min-w-0">
+              <span class="truncate">{{ l.url }}</span>
+              <ExternalLink :size="11" :stroke-width="1.8" class="shrink-0" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2 min-h-[2rem]">{{ l.description || '暂无描述' }}</p>
+        <div class="mt-auto pt-2.5 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
+          <span class="text-[11px] text-gray-400 tabular-nums">排序 {{ l.sort ?? 0 }}</span>
+          <div class="flex items-center gap-1">
+            <button @click="openDialog(l)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+              <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />编辑
+            </button>
+            <button @click="handleDelete(l.id)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+              <Trash2 :size="13" :stroke-width="1.8" aria-hidden="true" />删除
+            </button>
+          </div>
+        </div>
+      </article>
     </div>
 
-    <div v-if="dialogVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="dialogVisible = false">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-sm">
-        <h2 class="text-lg font-bold mb-4">{{ editing ? '编辑友链' : '添加友链' }}</h2>
+    <div v-if="dialogVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" role="dialog" aria-modal="true" aria-labelledby="link-dialog-title" @click.self="dialogVisible = false">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-5 w-full max-w-md">
+        <h2 id="link-dialog-title" class="text-base font-bold mb-4">{{ editing ? '编辑友链' : '添加友链' }}</h2>
         <div class="space-y-3">
-          <input v-model="dialogForm.name" placeholder="名称" aria-label="友链名称" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
-          <input v-model="dialogForm.url" placeholder="链接URL" aria-label="友链链接" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
-          <input v-model="dialogForm.avatar" placeholder="头像URL（可选）" aria-label="头像地址" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
-          <input v-model="dialogForm.description" placeholder="描述（可选）" aria-label="友链描述" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          <div>
+            <label for="link-name" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">名称 <span class="text-red-500">*</span></label>
+            <input id="link-name" v-model="dialogForm.name" autocomplete="off" placeholder="站点名称" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          </div>
+          <div>
+            <label for="link-url" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">链接 URL <span class="text-red-500">*</span></label>
+            <input id="link-url" v-model="dialogForm.url" autocomplete="off" placeholder="https://example.com" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          </div>
+          <div>
+            <label for="link-avatar" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">头像 URL（可选）</label>
+            <input id="link-avatar" v-model="dialogForm.avatar" autocomplete="off" placeholder="https://..." class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          </div>
+          <div>
+            <label for="link-desc" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">描述（可选）</label>
+            <input id="link-desc" v-model="dialogForm.description" autocomplete="off" placeholder="一句话介绍" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
+          </div>
           <div class="flex gap-3">
             <div class="flex-1">
-              <label class="text-xs text-gray-400">排序</label>
-              <input v-model.number="dialogForm.sort" type="number" aria-label="排序" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" />
+              <label for="link-sort" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">排序</label>
+              <input id="link-sort" v-model.number="dialogForm.sort" type="number" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" />
             </div>
             <div class="flex-1">
-              <label class="text-xs text-gray-400">状态</label>
-              <select v-model.number="dialogForm.status" aria-label="显示状态" class="w-full px-3 py-2 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm">
+              <label for="link-status" class="block text-xs text-gray-500 dark:text-gray-400 mb-1">状态</label>
+              <select id="link-status" v-model.number="dialogForm.status" class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm">
                 <option :value="1">显示</option>
                 <option :value="0">隐藏</option>
               </select>
             </div>
           </div>
         </div>
-        <div class="flex justify-end gap-2 mt-4">
-          <button @click="dialogVisible = false" class="px-4 py-2 border rounded text-sm dark:border-gray-600">取消</button>
-          <button @click="handleSave" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded text-sm hover:bg-primary-700 disabled:opacity-50 transition">
-            {{ saving ? '保存中…' : '保存' }}
+        <div class="flex justify-end gap-2 mt-5">
+          <button @click="dialogVisible = false" class="px-4 py-2 border rounded-lg text-sm dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition">取消</button>
+          <button @click="handleSave" :disabled="saving" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 disabled:opacity-50 transition">
+            {{ saving ? '保存中…' : '保存友链' }}
           </button>
         </div>
       </div>
@@ -70,6 +94,8 @@
 </template>
 
 <script setup lang="ts">
+import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+
 definePageMeta({ middleware: 'admin', layout: 'admin' })
 
 const { get, post, put, del } = useApi()
@@ -80,6 +106,10 @@ const editing = ref(false)
 const saving = ref(false)
 const editId = ref<number | null>(null)
 const dialogForm = reactive({ name: '', url: '', avatar: '', description: '', sort: 0, status: 1 })
+
+function initialOf(l: any) {
+  return String(l.name || '?').trim().slice(0, 1).toUpperCase() || '?'
+}
 
 async function fetchList() {
   try {
@@ -136,6 +166,12 @@ async function handleDelete(id: number) {
     toast('删除失败: ' + (e.message || '未知错误'), 'error')
   }
 }
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && dialogVisible.value) dialogVisible.value = false
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 fetchList()
 </script>

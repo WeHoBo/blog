@@ -25,7 +25,7 @@
       {{ loadError }} <button type="button" class="underline" @click="loadEditor">重试</button>
     </div>
     <div v-else-if="loading" class="text-center py-10 text-gray-400">加载中...</div>
-    <div v-else class="writing-sheet bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 sm:p-6 space-y-4">
+    <div v-else class="writing-sheet bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-6 space-y-4">
       <div v-for="entry in recoverable" :key="entry.key" class="text-sm p-3 rounded border flex flex-wrap items-center gap-3">
         <span>本地草稿 · {{ entry.draft.fields.title || '无标题' }} · {{ new Date(entry.draft.updatedAt).toLocaleString() }}</span>
         <span v-if="serverVersion && entry.draft.editVersion && entry.draft.editVersion !== serverVersion">服务器已有更新，恢复后请核对内容。</span>

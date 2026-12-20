@@ -39,7 +39,9 @@ html[data-skin='alpine']:not(.dark) { --page-bg: #eef1fa; }
 .edition-shell.edition-admin { background: var(--page-bg); }
 .edition-admin .admin-workspace { padding-top: 5rem; }
 .edition-shell .admin-rail nav,
-.edition-admin main :is(section, div).bg-white.rounded-lg,
+/* 2026-12-20 统一视觉规范：后台面板圆角统一为 rounded-xl（12px），参考版式
+   的暖纸描边要同时覆盖 rounded-lg 与 rounded-xl，否则新面板在参考版式下裸奔。 */
+.edition-admin main :is(section, div).bg-white:is(.rounded-lg, .rounded-xl),
 .edition-shell .writing-sheet {
   border: 1px solid var(--edition-rule);
   border-radius: .85rem;

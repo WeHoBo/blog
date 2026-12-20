@@ -264,6 +264,90 @@ check('系统设置二级 Tab（2026-12-20 P4）：6 个分区 + 地址栏同步
   must(s, '申请设置', '维护页说明「申请设置」在独立菜单，不在这里重复')
 })
 
+check('分类管理：树形表格 + 折叠/搜索/排序菜单 + 抽屉表单（2026-12-20）', () => {
+  const c = norm(read('pages/admin/categories.vue'))
+  must(c, 'visibleRows', '树形表格：父分类 + 子分类展平成行')
+  must(c, '本分类', '父分类同时显示直属篇数，避免「16 篇 vs 子分类合计 14」的歧义')
+  must(c, 'row.slug !== row.name', '名称与别名相同时不重复展示别名')
+  mustNot(c, '暂无子分类', '无子分类的父分类不再占一行空占位')
+  must(c, 'collapsed', '父分类可折叠')
+  must(c, 'toggleAll', '展开全部 / 收起全部')
+  must(c, '展开全部', '按钮文案：展开全部')
+  must(c, '收起全部', '按钮文案：收起全部')
+  must(c, 'MoreHorizontal', '行操作收进「⋯」更多菜单')
+  must(c, 'moveSibling', '上移 / 下移调整同级排序')
+  must(c, 'descendantIds', '编辑时父分类下拉禁用自身与子孙（防循环层级）')
+  must(c, 'drawerOpen', '新建 / 编辑改用右侧抽屉')
+  must(c, 'aria-modal="true"', '抽屉弹窗语义')
+  must(c, 'relatedTotal', '顶部统计：关联文章')
+})
+
+check('标签管理：标签库 + 使用次数 + 查看使用该标签的文章（2026-12-20）', () => {
+  const t = norm(read('pages/admin/tags.vue'))
+  must(t, 'visibleTags', '标签列表')
+  must(t, '按使用次数排序', '按文章数倒序展示')
+  must(t, '已使用', '顶部统计：已使用标签数')
+  must(t, '关联文章', '顶部统计：关联文章数')
+  must(t, '查看文章', '更多菜单里可查看文章')
+  must(t, '/tag/', '查看文章跳转公开标签页')
+  must(t, 't.slug !== t.name', '名称与别名相同时不重复展示别名')
+  must(t, 'dialogVisible', '新增 / 编辑用小弹窗')
+})
+
+check('内容列表差异化布局（2026-12-20 第二批）：评论信息流 / 友链卡片 / 系列卡片', () => {
+  const c = norm(read('pages/admin/comments.vue'))
+  must(c, 'ossImage(c.avatar', '评论信息流：头像（无头像回落首字母）')
+  must(c, 'initialOf(c)', '评论信息流：首字母头像兜底')
+  must(c, 'commentTotal', '顶部显示评论总数')
+  must(c, 'reportTotal', '举报页签显示举报总数')
+  mustNot(c, 'min-w-[860px]', '评论不再用 860px 宽表格')
+  const l = norm(read('pages/admin/links.vue'))
+  must(l, 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3', '友链卡片墙（响应式三列）')
+  must(l, 'initialOf(l)', '友链无头像回落首字母')
+  mustNot(l, 'min-w-[720px]', '友链不再用 720px 宽表格')
+  const s = norm(read('pages/admin/series/index.vue'))
+  must(s, 'aspect-[16/9]', '系列卡片封面 16:9')
+  must(s, 'Library', '无封面时的占位图标')
+  mustNot(s, 'min-w-[680px]', '系列不再用 680px 宽表格')
+  must(s, 'toggleFeatured', '精品系列开关保留')
+  must(s, 'v-if="isSuper"', '精品系列仅超管可设')
+})
+
+check('操作日志：四格统计 + 时间线/表格双视图（2026-12-20 收尾）', () => {
+  const l = norm(read('pages/admin/logs.vue'))
+  must(l, '/admin/log/stats', '顶部统计取数（日志总数/今日操作/今日失败/今日活跃用户）')
+  for (const k of ['日志总数', '今日操作', '今日失败', '今日活跃用户']) must(l, k, `统计卡：${k}`)
+  must(l, "view = ref<'timeline' | 'table'>('timeline')", '默认时间线视图（看最近活动）')
+  must(l, 'role="group"', '视图切换按钮组语义')
+  must(l, 'aria-pressed', '切换按钮按下态')
+  must(l, '<ol', '时间线用有序列表')
+  must(l, 'min-w-[880px]', '表格视图保留原 7 列（宽表横向滚动）')
+  must(l, 'fmtNum', '统计数字千分位，空值显示「—」而不是 0')
+  must(l, 'copyRid', '请求 ID 可复制（拿去找日志）')
+})
+
+check('统一视觉规范（2026-12-20 收尾）：后台底色 / 面板圆角描边 / 参考版式兼容 rounded-xl', () => {
+  const admin = norm(read('layouts/admin.vue'))
+  must(admin, 'bg-[#F1F5F7]', '后台页面底色 #F1F5F7（与纯白面板拉开层次）')
+  mustNot(admin, 'bg-white/95', '侧栏不再用半透明底（滚动时透出正文）')
+  must(ref, 'bg-white:is(.rounded-lg, .rounded-xl)', '参考版式暖纸描边同时覆盖 rounded-lg / rounded-xl')
+  // 后台页面板一律 rounded-xl + border-gray-100 + shadow-sm；旧写法不许回流
+  const bad = []
+  const walk = (dir) => {
+    for (const e of readdirSync(resolve(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`
+      if (e.isDirectory()) { walk(rel); continue }
+      if (!e.name.endsWith('.vue')) continue
+      const src = norm(read(rel))
+      if (src.includes('rounded-lg shadow-sm')) bad.push(`${rel}（面板仍是 rounded-lg shadow-sm）`)
+      if (src.includes('shadow-paper')) bad.push(`${rel}（残留 shadow-paper）`)
+      if (src.includes('bg-white dark:bg-gray-800 rounded-lg shadow-lg')) bad.push(`${rel}（弹窗仍是 rounded-lg）`)
+    }
+  }
+  walk('pages/admin')
+  if (bad.length) throw new Error(bad.join('、'))
+})
+
 check('玻璃胶囊：半透明玻璃 + 渐变描边细高光 + 深色分支', () => {
   must(css, '.nav-pill {')
   must(css, 'linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .18)) border-box')

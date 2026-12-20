@@ -1,5 +1,6 @@
 ﻿<template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col relative"
+  <!-- 后台页面底色 #F1F5F7（2026-12-20 统一视觉规范）：与纯白面板拉开层次，比 gray-50 更冷一点 -->
+  <div class="min-h-screen bg-[#F1F5F7] dark:bg-gray-900 flex flex-col relative"
     :class="{ 'edition-shell edition-admin': reference, 'edition-side-shell': rail }">
     <WallpaperLayer v-if="reference && visible && mode !== 'banner'" />
     <div v-if="!reference && bgImage" class="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-30 dark:opacity-20" :style="{ backgroundImage: `url(${bgImage})` }"></div>
@@ -44,7 +45,7 @@
         <!-- 左侧栏（lg 及以上）：220px 展开 / 68px 收起，状态记在 localStorage。
              选中态用主题色（橙棕）而不是深色胶囊；收起后只留图标，文字走 title 悬停提示。 -->
         <aside class="admin-rail hidden lg:block shrink-0 sticky top-[4.5rem]">
-          <nav class="relative rounded-xl bg-white/95 dark:bg-gray-800/95 backdrop-blur border border-gray-200 dark:border-gray-700 p-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto overflow-x-hidden"
+          <nav class="relative rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto overflow-x-hidden"
             :class="collapsed ? 'w-[68px]' : 'w-[220px]'"
             aria-label="后台导航">
             <div class="flex items-center mb-2" :class="collapsed ? 'justify-center' : 'justify-between gap-2'">
@@ -58,7 +59,7 @@
             <AdminNav :groups="menuGroups" :collapsed="collapsed" />
 
             <!-- 底部当前登录用户：固定贴底（sticky），收起时只留头像首字母 -->
-            <div class="admin-user sticky bottom-0 -mx-2 px-2 mt-3 pt-3 border-t border-gray-200/80 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95"
+            <div class="admin-user sticky bottom-0 -mx-2 px-2 mt-3 pt-3 border-t border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800"
               :class="collapsed ? 'flex justify-center' : ''">
               <div v-if="collapsed"
                 class="flex items-center justify-center w-9 h-9 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-medium"

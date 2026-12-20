@@ -7,9 +7,11 @@ import com.blog.common.entity.OperationLog;
 import com.blog.common.entity.User;
 import com.blog.common.mapper.OperationLogMapper;
 import com.blog.common.mapper.UserMapper;
+import com.blog.common.vo.OperationLogStats;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import java.time.LocalDate;
 import java.util.*;
 
 @RestController
@@ -72,5 +74,16 @@ public class AdminLogController {
         }
         result.setRecords(records);
         return Result.ok(result);
+    }
+
+    /**
+     * 操作日志顶部统计：全部条数 / 今日操作 / 今日失败 / 今日活跃用户。
+     *
+     * <p>和列表同一套权限（类上 hasRole('admin')）；「今日」按服务器时区当天 00:00 起算，
+     * 与前端展示的日期一致，不引入额外时区参数。
+     */
+    @GetMapping("/stats")
+    public Result<OperationLogStats> stats() {
+        return Result.ok(operationLogMapper.statsSince(LocalDate.now().atStartOfDay()));
     }
 }

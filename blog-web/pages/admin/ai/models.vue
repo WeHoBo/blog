@@ -12,7 +12,7 @@
 
     <!-- 当前生效 -->
     <div class="grid gap-4 sm:grid-cols-3">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="flex items-center justify-between">
           <span class="text-xs text-gray-400">默认模型</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">全站生效</span>
@@ -21,7 +21,7 @@
         <div class="text-xs text-gray-400 font-mono truncate">{{ defaultModel?.modelId || '将按排序取第一个启用的模型' }}</div>
       </div>
 
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="flex items-center justify-between">
           <span class="text-xs text-gray-400">降级模型</span>
           <span v-if="fallbackModel" class="text-[10px] px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">已启用</span>
@@ -35,7 +35,7 @@
         </div>
       </div>
 
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="flex items-center justify-between">
           <span class="text-xs text-gray-400">用户自选</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">待接入</span>
@@ -46,7 +46,7 @@
     </div>
 
     <!-- 列表 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[920px] text-sm">
           <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">

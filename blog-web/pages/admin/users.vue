@@ -4,7 +4,7 @@
       <p class="text-xs text-gray-400">共 {{ users.length }} 个账号</p>
     </AdminPageHeader>
 
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[920px] text-sm">
           <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
@@ -59,7 +59,7 @@
     </div>
 
     <div v-if="dialogVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="dialogVisible = false">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-sm">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-sm">
         <h2 class="text-lg font-bold mb-4">编辑用户 - {{ editUser?.username }}</h2>
         <div class="space-y-3">
           <div>

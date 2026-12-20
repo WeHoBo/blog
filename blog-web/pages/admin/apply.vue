@@ -8,7 +8,7 @@
     </AdminPageHeader>
 
     <!-- 全局设置 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 sm:p-5 mb-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 sm:p-5 mb-4">
       <div class="flex flex-wrap items-center gap-x-8 gap-y-4">
         <label class="flex items-center gap-2 text-sm">
           <input type="checkbox" v-model="form.enabled" :true-value="1" :false-value="0" />
@@ -33,7 +33,7 @@
     </div>
 
     <!-- 题目列表 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[640px] text-sm">
           <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
@@ -79,7 +79,7 @@
     <!-- 编辑弹窗 -->
     <div v-if="dialogVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4 py-6"
       @click.self="dialogVisible = false">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-lg max-h-[88vh] overflow-y-auto">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-lg max-h-[88vh] overflow-y-auto">
         <h2 class="text-lg font-bold mb-4">{{ editing ? '编辑题目' : '添加题目' }}</h2>
         <div class="space-y-3">
           <div>

@@ -51,6 +51,7 @@ public class CategoryController {
                 .collect(Collectors.groupingBy(Category::getParentId));
         Map<Long, Integer> memo = new HashMap<>();
         for (Category cat : list) {
+            cat.setDirectArticleCount(direct.getOrDefault(cat.getId(), 0));
             cat.setArticleCount(subtreeCount(cat.getId(), direct, childrenMap, memo, new HashSet<>()));
         }
     }
@@ -129,6 +130,16 @@ public class CategoryController {
     @PreAuthorize("hasRole('admin')")
     @PutMapping("/{id}")
     public Result<Category> update(@PathVariable Long id, @Valid @RequestBody Category category) {
+        // 防循环层级：不能把分类挂到自己或自己的子孙分类下（否则分类树成环，遍历会整支丢失）
+        Long parentId = category.getParentId();
+        if (parentId != null && parentId > 0) {
+            if (parentId.equals(id)) {
+                return Result.fail(400, "不能把分类挂到自己下面");
+            }
+            if (categoryMapper.subtreeIds(id).contains(parentId)) {
+                return Result.fail(400, "不能把分类挂到它的子分类下面");
+            }
+        }
         category.setId(id);
         categoryMapper.updateById(category);
         return Result.ok(category);

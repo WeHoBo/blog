@@ -88,6 +88,10 @@ const DEFAULT_FILES = [
   'pages/admin/users.vue',
   'pages/admin/logs.vue',
   'pages/admin/settings.vue',
+  'pages/admin/categories.vue',
+  'pages/admin/tags.vue',
+  'pages/admin/comments.vue',
+  'pages/admin/links.vue',
   'layouts/admin.vue',
   'components/Pagination.vue',
   // 账号体系（手机号 + 密码登录）

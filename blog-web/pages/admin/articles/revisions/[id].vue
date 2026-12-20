@@ -11,7 +11,7 @@
     </div>
     <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <!-- 版本列表 -->
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden lg:col-span-1">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden lg:col-span-1">
         <div class="px-4 py-3 border-b dark:border-gray-700 text-sm text-gray-500">共 {{ revisions.length }} 个版本</div>
         <div class="max-h-[70vh] overflow-y-auto divide-y dark:divide-gray-700">
           <button
@@ -32,7 +32,7 @@
       </div>
 
       <!-- 版本详情 -->
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 lg:col-span-2">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 lg:col-span-2">
         <div v-if="!selected" class="text-center py-16 text-gray-400 text-sm">选择左侧版本查看内容</div>
         <div v-else>
           <div class="flex items-center justify-between mb-3">

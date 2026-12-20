@@ -22,9 +22,9 @@
       <button @click="selectedIds = []" class="text-gray-400 hover:text-gray-600 transition text-xs">取消选择</button>
     </div>
 
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-4 flex gap-3 flex-wrap">
-      <input v-model="keyword" placeholder="搜索标题" class="px-3 py-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" @keyup.enter="search" />
-      <select v-model="statusFilter" @change="search" class="px-3 py-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 mb-4 flex gap-3 flex-wrap">
+      <input v-model="keyword" placeholder="搜索标题" class="h-9 px-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" @keyup.enter="search" />
+      <select v-model="statusFilter" @change="search" class="h-9 px-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm">
         <option :value="undefined">全部状态</option>
         <option :value="2">待审核</option>
         <option :value="1">已发布</option>
@@ -34,7 +34,7 @@
     </div>
 
     <div v-if="loading" class="text-center py-10 text-gray-400">加载中...</div>
-    <div v-else class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+    <div v-else class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <!-- 横向滚动包裹层：外层 overflow-hidden 只负责圆角，窄屏下表格可左右滑动而不被裁掉 -->
       <div class="overflow-x-auto">
         <table class="w-full min-w-[640px] text-sm">
@@ -102,7 +102,7 @@
     <!-- 批量加入 / 移出系列：加入时可直接选已有系列，也可输入新名字（后端会自动建系列） -->
     <div v-if="assignMode" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4"
       @click.self="assignMode = ''">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-sm">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-sm">
         <h2 class="text-base font-bold mb-1">{{ assignMode === 'add' ? '加入系列' : '移出系列' }}</h2>
         <p class="text-xs text-gray-500 mb-3">
           已选 {{ selectedIds.length }} 篇。
@@ -130,7 +130,7 @@
          用页面内的弹窗而不是 window.prompt —— 后者样式丑、移动端体验差，还可能被浏览器拦。 -->
     <div v-if="rejectTarget" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4"
       @click.self="rejectTarget = null">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-md">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-md">
         <h2 class="text-base font-bold mb-1">驳回《{{ rejectTarget.title }}》</h2>
         <p class="text-xs text-gray-500 mb-3">作者会看到这段话，说清楚要改什么，能少来回几次。</p>
         <textarea v-model="rejectReason" rows="4" aria-label="驳回理由"

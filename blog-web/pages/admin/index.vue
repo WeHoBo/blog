@@ -13,7 +13,7 @@
 
     <!-- 数据概览 -->
     <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-4">
-      <div v-for="s in stats" :key="s.label" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 min-w-0">
+      <div v-for="s in stats" :key="s.label" class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 min-w-0">
         <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ s.label }}</p>
         <p
           class="mt-1 text-2xl font-bold tabular-nums truncate"
@@ -24,7 +24,7 @@
     </div>
 
     <!-- AI 服务 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm mb-4">
+    <section class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm mb-4">
       <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
         <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">AI 服务</h2>
         <NuxtLink to="/admin/ai/usage" class="text-xs text-primary-600 hover:underline shrink-0">用量详情 →</NuxtLink>
@@ -67,7 +67,7 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
       <!-- 最近文章 -->
-      <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+      <section class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
           <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">最近文章</h2>
           <NuxtLink to="/admin/articles" class="text-xs text-primary-600 hover:underline">全部 →</NuxtLink>
@@ -84,7 +84,7 @@
       </section>
 
       <!-- 最近评论 -->
-      <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+      <section class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
           <h2 class="text-sm font-medium text-gray-900 dark:text-gray-100">最近评论</h2>
           <NuxtLink to="/admin/comments" class="text-xs text-primary-600 hover:underline">全部 →</NuxtLink>

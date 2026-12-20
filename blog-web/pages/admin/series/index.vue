@@ -14,61 +14,57 @@
 
     <div v-if="pending" class="text-center py-10 text-gray-400">加载中...</div>
 
-    <div v-else-if="loadError" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-8 text-center text-sm text-gray-500">
+    <div v-else-if="loadError" class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-8 text-center text-sm text-gray-500">
       {{ loadError }}
       <button class="underline ml-2 text-primary-600" @click="refresh()">重试</button>
     </div>
 
-    <div v-else class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-[680px] text-sm">
-          <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-            <tr>
-              <th class="px-4 py-3 text-left">名称</th>
-              <th class="px-4 py-3 text-left">别名</th>
-              <th class="px-4 py-3 text-left w-28">已发布</th>
-              <th class="px-4 py-3 text-left w-32">精品系列</th>
-              <th class="px-4 py-3 text-left w-36">更新时间</th>
-              <th class="px-4 py-3 text-left w-36">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-if="!series.length">
-              <td colspan="6" class="px-4 py-10 text-center text-gray-400">还没有系列，点右上角「新建系列」或去文章管理批量加入</td>
-            </tr>
-            <tr v-for="s in series" :key="s.id" class="border-t dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-              <td class="px-4 py-3">
-                <NuxtLink v-if="s.count > 0" :to="seriesPath(s)" class="font-medium hover:text-primary-600 transition">{{ s.name }}</NuxtLink>
-                <span v-else class="font-medium">{{ s.name }}</span>
-                <p v-if="s.description" class="text-[11px] text-gray-400 mt-0.5 line-clamp-1 max-w-[260px]">{{ s.description }}</p>
-              </td>
-              <td class="px-4 py-3 text-gray-400">{{ s.slug || '—' }}</td>
-              <td class="px-4 py-3 text-gray-500">{{ s.count || 0 }} 篇</td>
-              <td class="px-4 py-3">
-                <button v-if="isSuper" type="button" @click="toggleFeatured(s)"
-                  class="text-xs hover:underline"
-                  :class="isFeatured(s) ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'">
-                  {{ isFeatured(s) ? '取消精品系列' : '设为精品系列' }}
-                </button>
-                <span v-else class="text-xs" :class="isFeatured(s) ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'">
-                  {{ isFeatured(s) ? '精品' : '—' }}
-                </span>
-              </td>
-              <td class="px-4 py-3 text-gray-400 whitespace-nowrap">{{ (s.updatedAt || s.createTime || '').substring(0, 10) }}</td>
-              <td class="px-4 py-3 whitespace-nowrap">
-                <button @click="openMembers(s)" class="text-gray-600 dark:text-gray-300 hover:underline text-xs mr-3">文章/排序</button>
-                <button @click="openDialog(s)" class="text-primary-500 hover:underline text-xs mr-3">编辑</button>
-                <button @click="handleDelete(s)" class="text-red-500 hover:underline text-xs">删除</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <!-- 系列是「内容合集」：封面 + 简介 + 篇数更像专辑，2026-12-20 从表格改成卡片 -->
+    <div v-else-if="!series.length" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 py-12 text-center text-sm text-gray-400">
+      还没有系列，点右上角「新建系列」或去文章管理批量加入
+    </div>
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <article v-for="s in series" :key="s.id"
+        class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition-shadow">
+        <div class="relative aspect-[16/9] bg-gray-100 dark:bg-gray-700">
+          <img v-if="s.cover" :src="ossImage(s.cover, { w: 480 })" :alt="s.name" class="w-full h-full object-cover" loading="lazy" />
+          <div v-else class="w-full h-full flex items-center justify-center text-gray-300 dark:text-gray-600" aria-hidden="true">
+            <Library :size="30" :stroke-width="1.5" />
+          </div>
+          <span v-if="isFeatured(s)" class="absolute left-2 top-2 px-2 py-0.5 rounded-md bg-primary-600/90 text-white text-[11px]">精品系列</span>
+        </div>
+        <div class="p-4 flex flex-col gap-2 flex-1">
+          <div class="flex items-start justify-between gap-2">
+            <NuxtLink v-if="s.count > 0" :to="seriesPath(s)" class="font-semibold text-gray-900 dark:text-gray-100 hover:text-primary-600 transition truncate">{{ s.name }}</NuxtLink>
+            <span v-else class="font-semibold text-gray-900 dark:text-gray-100 truncate">{{ s.name }}</span>
+            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400 tabular-nums">{{ s.count || 0 }} 篇</span>
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2 min-h-[2rem]">{{ s.description || '暂无简介' }}</p>
+          <p class="text-[11px] text-gray-400 truncate">/series/{{ s.slug || s.id }} · 更新 {{ (s.updatedAt || s.createTime || '').substring(0, 10) }}</p>
+          <div class="mt-auto pt-2.5 border-t border-gray-100 dark:border-gray-700 flex items-center gap-1 flex-wrap">
+            <button @click="openMembers(s)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+              <ListOrdered :size="13" :stroke-width="1.8" aria-hidden="true" />文章/排序
+            </button>
+            <button @click="openDialog(s)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+              <Pencil :size="13" :stroke-width="1.8" aria-hidden="true" />编辑
+            </button>
+            <button @click="handleDelete(s)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+              <Trash2 :size="13" :stroke-width="1.8" aria-hidden="true" />删除
+            </button>
+            <button v-if="isSuper" type="button" @click="toggleFeatured(s)"
+              class="ml-auto text-xs hover:underline"
+              :class="isFeatured(s) ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400'">
+              {{ isFeatured(s) ? '取消精品' : '设为精品' }}
+            </button>
+            <span v-else-if="isFeatured(s)" class="ml-auto text-[11px] text-primary-600 dark:text-primary-400">精品</span>
+          </div>
+        </div>
+      </article>
     </div>
 
     <!-- 系列成员 / 手动排序：不点「保存顺序」就只改本地，不落库 -->
     <div v-if="membersVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="membersVisible = false">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-xl max-h-[85vh] flex flex-col">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-xl max-h-[85vh] flex flex-col">
         <div class="flex items-start justify-between gap-3 mb-1">
           <h2 class="text-lg font-bold">系列成员 · {{ membersTarget?.name }}</h2>
           <button type="button" @click="membersVisible = false" class="text-gray-400 hover:text-gray-600 text-sm" aria-label="关闭">✕</button>
@@ -109,7 +105,7 @@
     </div>
 
     <div v-if="dialogVisible" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4" @click.self="dialogVisible = false">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 w-full max-w-md">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 w-full max-w-md">
         <h2 class="text-lg font-bold mb-4">{{ editing ? '编辑系列' : '新建系列' }}</h2>
         <div class="space-y-3">
           <label class="block">
@@ -154,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+import { Library, ListOrdered, Pencil, Trash2 } from 'lucide-vue-next'
 import { seriesPath } from '~/utils/series'
 import { ossImage } from '~/utils/image'
 

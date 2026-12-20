@@ -18,22 +18,22 @@
 
     <!-- ① 数字卡 -->
     <div class="stats-row grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="text-xs text-gray-400">今日金额</div>
         <div class="mt-2 text-2xl font-bold tabular-nums">¥{{ money(summary?.todayCost) }}</div>
         <div class="text-xs text-gray-400 mt-1">{{ summary?.todayRequests || 0 }} 次请求</div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="text-xs text-gray-400">今日次数</div>
         <div class="mt-2 text-2xl font-bold tabular-nums">{{ summary?.todayRequests || 0 }}</div>
         <div class="text-xs text-gray-400 mt-1">{{ tokens(summary?.todayTokens) }} token</div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="text-xs text-gray-400">今日 token</div>
         <div class="mt-2 text-2xl font-bold tabular-nums">{{ tokens(summary?.todayTokens) }}</div>
         <div class="text-xs text-gray-400 mt-1">输入 + 输出合计</div>
       </div>
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
         <div class="text-xs text-gray-400">近 {{ days }} 天累计</div>
         <div class="mt-2 text-2xl font-bold tabular-nums">¥{{ money(summary?.totalCost) }}</div>
         <div class="text-xs text-gray-400 mt-1">{{ summary?.totalRequests || 0 }} 次 · {{ tokens(summary?.totalTokens) }} token</div>
@@ -41,7 +41,7 @@
     </div>
 
     <!-- ② 趋势 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
         <h2 class="font-medium">每日趋势</h2>
         <div class="flex items-center gap-3 text-xs">
@@ -66,7 +66,7 @@
     </div>
 
     <!-- ③ 树状图 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
         <h2 class="font-medium">消耗构成</h2>
         <span class="text-xs text-gray-400">
@@ -81,7 +81,7 @@
     </div>
 
     <!-- ④ Top 用户 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="flex items-center justify-between gap-2 px-4 py-3 border-b dark:border-gray-700">
         <h2 class="font-medium">Top 用户</h2>
         <button class="text-xs px-2.5 py-1 rounded border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 transition disabled:opacity-40"
@@ -128,7 +128,7 @@
     </div>
 
     <!-- ⑤ 限流命中 -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper overflow-hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="flex items-center justify-between gap-2 px-4 py-3 border-b dark:border-gray-700">
         <h2 class="font-medium">今日触发限流的用户</h2>
         <span class="text-xs text-gray-400">只保留最近两天</span>
@@ -163,7 +163,7 @@
     </div>
 
     <!-- ⑥ 限流阈值：读只读，改只给超管（后端 PUT /admin/ai/setting 也是 hasRole('super')） -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-paper p-4">
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4">
       <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
         <h2 class="font-medium">限流与预算</h2>
         <span class="text-xs text-gray-400">填 0 表示该层不限制 · 管理员不受限</span>

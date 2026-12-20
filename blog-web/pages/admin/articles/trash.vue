@@ -13,9 +13,9 @@
       <button @click="selectedIds = []" class="text-gray-400 hover:text-gray-600 transition text-xs">取消选择</button>
     </div>
 
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-4 flex gap-3 flex-wrap">
-      <input v-model="keyword" placeholder="搜索标题" class="px-3 py-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 text-sm" @keyup.enter="search" />
-      <button @click="search" class="px-3 py-1.5 border rounded text-sm hover:border-primary-500 hover:text-primary-500">搜索</button>
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 mb-4 flex gap-3 flex-wrap">
+      <input v-model="keyword" placeholder="搜索标题" class="h-9 px-3 border rounded-lg dark:bg-gray-700 dark:border-gray-600 text-sm" @keyup.enter="search" />
+      <button @click="search" class="h-9 px-3 border rounded-lg text-sm hover:border-primary-500 hover:text-primary-500">搜索</button>
     </div>
 
     <div v-if="loading" class="text-center py-10 text-gray-400">加载中...</div>
@@ -23,7 +23,7 @@
       <p class="mb-2 text-lg">回收站是空的</p>
       <p class="text-sm">删除的文章会先到这里，30 天内可恢复</p>
     </div>
-    <div v-else class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
+    <div v-else class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[640px] text-sm">
           <thead class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300">

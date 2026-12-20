@@ -27,7 +27,7 @@
 
     <!-- 基础信息 -->
     <section v-show="tab === 'basic'" id="panel-basic" role="tabpanel" aria-labelledby="tab-basic"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>基础信息
       </h2>
@@ -44,7 +44,7 @@
 
     <!-- 首页横幅：博主信息 -->
     <section v-show="tab === 'banner'" id="panel-banner" role="tabpanel" aria-labelledby="tab-banner"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>博主信息
       </h2>
@@ -67,7 +67,7 @@
 
     <!-- 外观背景 -->
     <section v-show="tab === 'appearance'" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>外观背景
       </h2>
@@ -103,7 +103,7 @@
 
     <!-- 关于页 -->
     <section v-show="tab === 'about'" id="panel-about" role="tabpanel" aria-labelledby="tab-about"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>关于页
       </h2>
@@ -116,7 +116,7 @@
 
     <!-- AI 助手 -->
     <section v-show="tab === 'ai'" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>AI 助手
       </h2>
@@ -162,7 +162,7 @@
 
     <!-- 维护 -->
     <section v-show="tab === 'maintain'" id="panel-maintain" role="tabpanel" aria-labelledby="tab-maintain"
-      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
+      class="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-6">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-3">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>维护
       </h2>
