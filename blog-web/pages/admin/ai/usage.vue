@@ -1,26 +1,20 @@
 <template>
   <div class="edition-report space-y-6">
     <!-- 标题 + 范围 -->
-    <div class="flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <h1 class="text-2xl font-bold">AI 用量分析</h1>
-        <p class="text-xs text-gray-400 mt-1">数据来自每日汇总表，不含明细，所以用得再多这张页也不会变慢。</p>
+    <AdminPageHeader description="数据来自每日汇总表，不含明细，所以用得再多这张页也不会变慢。">
+      <div class="flex rounded-md border border-gray-200 dark:border-gray-600 overflow-hidden text-sm">
+        <button v-for="r in RANGES" :key="r.value"
+                class="px-3 py-1.5 transition"
+                :class="days === r.value ? 'bg-ink text-paper' : 'text-gray-500 dark:text-gray-400 hover:text-primary-600'"
+                @click="setDays(r.value)">
+          {{ r.label }}
+        </button>
       </div>
-      <div class="flex items-center gap-2">
-        <div class="flex rounded-md border border-gray-200 dark:border-gray-600 overflow-hidden text-sm">
-          <button v-for="r in RANGES" :key="r.value"
-                  class="px-3 py-1.5 transition"
-                  :class="days === r.value ? 'bg-ink text-paper' : 'text-gray-500 dark:text-gray-400 hover:text-primary-600'"
-                  @click="setDays(r.value)">
-            {{ r.label }}
-          </button>
-        </div>
-        <!-- 模型页是超管专属（增删改模型 = 改全站在用哪个模型），普通管理员这里不显示入口 -->
-        <NuxtLink v-if="isSuper" to="/admin/ai/models" class="px-3 py-1.5 text-sm rounded-md border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 transition">
-          模型设置
-        </NuxtLink>
-      </div>
-    </div>
+      <!-- 模型页是超管专属（增删改模型 = 改全站在用哪个模型），普通管理员这里不显示入口 -->
+      <NuxtLink v-if="isSuper" to="/admin/ai/models" class="px-3 py-1.5 text-sm rounded-md border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 transition">
+        模型设置
+      </NuxtLink>
+    </AdminPageHeader>
 
     <!-- ① 数字卡 -->
     <div class="stats-row grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

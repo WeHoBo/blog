@@ -1,23 +1,20 @@
 <template>
   <div>
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-2xl font-bold">评论管理</h1>
-      <div class="flex gap-2">
-        <button
-          @click="switchTab('comments')"
-          :class="tab === 'comments' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'"
-          class="px-4 py-2 rounded-lg text-sm transition"
-        >全部评论</button>
-        <button
-          @click="switchTab('reports')"
-          :class="tab === 'reports' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'"
-          class="px-4 py-2 rounded-lg text-sm transition"
-        >
-          举报
-          <span v-if="pendingReports > 0" class="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-xs">{{ pendingReports }}</span>
-        </button>
-      </div>
-    </div>
+    <AdminPageHeader class="mb-6">
+      <button
+        @click="switchTab('comments')"
+        :class="tab === 'comments' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'"
+        class="px-4 py-2 rounded-lg text-sm transition"
+      >全部评论</button>
+      <button
+        @click="switchTab('reports')"
+        :class="tab === 'reports' ? 'bg-primary-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'"
+        class="px-4 py-2 rounded-lg text-sm transition"
+      >
+        举报
+        <span v-if="pendingReports > 0" class="ml-1 px-1.5 py-0.5 rounded-full bg-red-500 text-white text-xs">{{ pendingReports }}</span>
+      </button>
+    </AdminPageHeader>
 
     <!-- 评论列表 -->
     <div v-if="tab === 'comments'">

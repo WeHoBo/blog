@@ -7,7 +7,7 @@
  * 只断言 CSS/模板里「写死的约定」，不做渲染验证。
  * 用法：node scripts/check-style.mjs
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -158,18 +158,110 @@ check('useSlidingPill：位移 + 沿移动方向拉长 + 回弹 + 减少动效',
   must(p, 'ResizeObserver')
 })
 
-check('主页顶栏 + 后台侧栏 / 移动端菜单都挂 .nav-pill', () => {
+check('主页顶栏挂 .nav-pill；后台侧栏改用橙棕色选中态（不再用深色胶囊）', () => {
   const header = norm(read('components/Header.vue'))
   const admin = norm(read('layouts/admin.vue'))
   must(header, 'ref="pillEl"')
   must(header, 'class="nav-pill"')
   must(header, 'useSlidingPill(navEl, pillEl')
   mustNot(header, 'text-white bg-gray-900 dark:bg-gray-100 dark:text-gray-900', '当前项不再铺墨块，底交胶囊')
-  must(admin, 'ref="railPillEl"')
-  must(admin, 'ref="mobPillEl"')
-  must(admin, 'useSlidingPill(railNavEl, railPillEl')
-  must(admin, 'useSlidingPill(mobNavEl, mobPillEl')
-  mustNot(admin, 'dark:bg-gray-100 dark:text-gray-900 font-medium', '后台菜单当前项不再铺墨块')
+  mustNot(admin, 'railPillEl', '后台侧栏不用深色滑动胶囊')
+  mustNot(admin, 'mobPillEl', '后台小屏改为抽屉导航')
+})
+
+check('后台导航：统一元数据 + 5 功能分组 + Lucide 图标 + 可折叠', () => {
+  const nav = norm(read('utils/adminNav.ts'))
+  const admin = norm(read('layouts/admin.vue'))
+  const navComp = norm(read('components/AdminNav.vue'))
+  must(nav, 'ADMIN_NAV', '导航唯一数据源')
+  must(nav, '工作空间', '分组：工作空间')
+  must(nav, '内容管理', '分组：内容管理')
+  must(nav, '互动管理', '分组：互动管理')
+  must(nav, '用户与权限', '分组：用户与权限')
+  must(nav, 'AI 服务', '分组：AI 服务')
+  must(nav, '系统管理', '分组：系统管理')
+  must(nav, "to: '/admin/series'", '系列管理入口')
+  must(nav, "label: '系列管理'", '统一命名：系列管理')
+  must(nav, 'lucide-vue-next', '图标库：Lucide')
+  must(nav, 'superOnly', '超管入口标记保留')
+  must(admin, 'ADMIN_NAV', 'layout 从唯一数据源取菜单')
+  must(admin, 'collapsed', '侧栏可折叠')
+  must(admin, 'localStorage', '折叠状态持久化')
+  must(admin, 'drawerOpen', '小屏抽屉导航')
+  must(navComp, 'aria-current', '当前路由高亮')
+  must(navComp, 'stroke-width', '线性图标线宽')
+  must(navComp, 'text-primary-700', '选中态用主题色（橙棕）')
+  must(navComp, 'title="collapsed', '收起后悬停提示')
+})
+
+check('后台工作台：取数可用 + 阅读总量 + AI 状态（2026-12-20 P2）', () => {
+  const dash = norm(read('pages/admin/index.vue'))
+  must(dash, 'const { get } = useApi()', '必须解构 useApi，否则 get 未定义 → 统计全是「—」')
+  must(dash, '阅读总量', '统计卡：阅读总量')
+  must(dash, '待处理举报', '统计卡：待处理举报')
+  must(dash, 'fetchViewTotal', '阅读总量按文章列表累加（后端暂无聚合接口）')
+  must(dash, '/admin/ai/usage/summary', 'AI 服务卡：今日用量')
+  must(dash, '/admin/ai/usage/budget', 'AI 服务卡：今日预算/熔断')
+  must(dash, 'refresh()', '支持手动刷新')
+})
+
+check('后台页面取数护栏：用到 get/post/put/del 就必须先解构 useApi', () => {
+  const bad = []
+  const walk = (dir) => {
+    for (const e of readdirSync(resolve(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`
+      if (e.isDirectory()) { walk(rel); continue }
+      if (!e.name.endsWith('.vue')) continue
+      const src = norm(read(rel))
+      const usesApi = /\b(?:await\s+)?(?:get|post|put|del)<[^>]*>\(|\b(?:await\s+)?(?:get|post|put|del)\(['"`]\//.test(src)
+      if (usesApi && !src.includes('useApi()')) bad.push(rel)
+    }
+  }
+  walk('pages/admin')
+  if (bad.length) throw new Error(`缺少 useApi() 解构：${bad.join('、')}`)
+})
+
+check('后台页头统一：所有后台页用 AdminPageHeader（面包屑 + 标题 + 描述 + 操作区）', () => {
+  const head = norm(read('components/AdminPageHeader.vue'))
+  must(head, 'aria-label="面包屑"', '页头含面包屑')
+  must(head, 'adminBreadcrumb(route.path)', '面包屑/标题/描述默认从菜单元数据推导')
+  must(head, '<slot name="meta" />', '标题旁可放状态徽标（编辑器保存状态）')
+  must(head, 'rootLabel', '非后台页面（作者中心）可覆盖面包屑根节点')
+  const editor = norm(read('components/ArticleEditor.vue'))
+  must(editor, '<AdminPageHeader', '编辑器共用页头（后台写文章/编辑文章 + 作者投稿）')
+  must(editor, "isAuthorMode ? '作者中心'", '作者模式面包屑根节点改「作者中心」')
+  const skip = new Set(['pages/admin/background-preview.vue', 'pages/admin/articles/create.vue', 'pages/admin/articles/[id].vue'])
+  const bad = []
+  const walk = (dir) => {
+    for (const e of readdirSync(resolve(ROOT, dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`
+      if (e.isDirectory()) { walk(rel); continue }
+      if (!e.name.endsWith('.vue') || skip.has(rel)) continue
+      const src = norm(read(rel))
+      if (!src.includes('AdminPageHeader')) bad.push(`${rel}（未接页头）`)
+      else if (src.includes('<h1')) bad.push(`${rel}（仍留着旧 h1）`)
+    }
+  }
+  walk('pages/admin')
+  if (bad.length) throw new Error(bad.join('、'))
+})
+
+check('系统设置二级 Tab（2026-12-20 P4）：6 个分区 + 地址栏同步 + 未保存圆点', () => {
+  const s = norm(read('pages/admin/settings.vue'))
+  must(s, 'const TABS = [', 'Tab 清单集中定义')
+  for (const [id, label] of [['basic', '基础信息'], ['banner', '首页横幅'], ['appearance', '外观背景'], ['about', '关于页'], ['ai', 'AI 助手'], ['maintain', '维护']]) {
+    must(s, `id: '${id}'`, `Tab：${label}`)
+  }
+  must(s, 'role="tablist"', 'Tab 栏语义')
+  must(s, 'role="tab"', 'Tab 按钮语义')
+  must(s, 'role="tabpanel"', '面板语义')
+  must(s, 'v-show="tab ===', '用 v-show 切 Tab（不销毁输入框，避免丢值）')
+  mustNot(s, 'v-if="tab ===', '不能用 v-if 切 Tab')
+  must(s, 'route.query.tab', '当前 Tab 写进地址栏，刷新/分享能回到同一分区')
+  must(s, 'router.replace({ query: next })', '切 Tab 只改 query，不重新取数')
+  must(s, 'tabDirty', '页签上标出该分区有未保存修改')
+  must(s, 'changeCount', '保存按钮旁显示未保存项数')
+  must(s, '申请设置', '维护页说明「申请设置」在独立菜单，不在这里重复')
 })
 
 check('玻璃胶囊：半透明玻璃 + 渐变描边细高光 + 深色分支', () => {
@@ -324,8 +416,8 @@ check('系列落地页 / 后台管理 / 编辑器系列下拉 / 批量归属（2
   must(admin, 'uploadWithProgress', '封面上传走既有 /api/upload 链路')
   must(admin, '选择图片', '本地选图按钮文案')
   must(admin, 'ossImage(dialogForm.cover', '上传后显示封面预览')
-  const layout = norm(read('layouts/admin.vue'))
-  must(layout, "{ to: '/admin/series', label: '系列', group: '内容' }", '后台侧栏系列入口')
+  const nav = norm(read('utils/adminNav.ts'))
+  must(nav, "to: '/admin/series'", '后台侧栏系列入口（统一导航元数据）')
   const list = norm(read('pages/admin/articles/index.vue'))
   must(list, "'/article/series/assign'", '批量归属接口')
   must(list, 'openAssign', '批量栏加入/移出系列入口')

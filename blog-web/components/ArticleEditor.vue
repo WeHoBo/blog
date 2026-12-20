@@ -1,21 +1,25 @@
 <template>
   <div class="writing-workspace">
-    <div class="flex justify-between items-center mb-6 gap-3 flex-wrap">
-      <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-bold">{{ articleId ? '编辑文章' : '写文章' }}</h1>
+    <AdminPageHeader
+      class="mb-6"
+      :title="pageTitle"
+      :root-label="isAuthorMode ? '作者中心' : undefined"
+      :root-to="isAuthorMode ? '/author' : undefined"
+      :group="isAuthorMode ? '创作' : undefined"
+      :item="isAuthorMode ? pageTitle : undefined"
+    >
+      <template #meta>
         <span v-if="saveState.text" class="text-xs px-2 py-1 rounded" :class="saveState.cls">{{ saveState.text }}</span>
-      </div>
-      <div class="flex gap-2 flex-wrap">
-        <button v-if="!isAuthorMode" @click="openPreview" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 transition" title="在新窗口预览草稿">预览</button>
-        <button v-if="articleId && !isAuthorMode" @click="goRevisions" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 transition">版本历史</button>
-        <button @click="save(0)" :disabled="!canSave" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50 transition">
-          {{ saving ? '保存中…' : (isAuthorMode ? '存草稿' : '保存草稿') }}
-        </button>
-        <button @click="save(1)" :disabled="!canSave" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 disabled:opacity-50 transition">
-          {{ saving ? '提交中…' : (isAuthorMode ? '提交审核' : '发布') }}
-        </button>
-      </div>
-    </div>
+      </template>
+      <button v-if="!isAuthorMode" @click="openPreview" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 transition" title="在新窗口预览草稿">预览</button>
+      <button v-if="articleId && !isAuthorMode" @click="goRevisions" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 transition">版本历史</button>
+      <button @click="save(0)" :disabled="!canSave" class="px-4 py-2 border rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 dark:border-gray-600 disabled:opacity-50 transition">
+        {{ saving ? '保存中…' : (isAuthorMode ? '存草稿' : '保存草稿') }}
+      </button>
+      <button @click="save(1)" :disabled="!canSave" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 disabled:opacity-50 transition">
+        {{ saving ? '提交中…' : (isAuthorMode ? '提交审核' : '发布') }}
+      </button>
+    </AdminPageHeader>
 
     <div v-if="loadError" role="alert" class="p-5 rounded-lg border">
       {{ loadError }} <button type="button" class="underline" @click="loadEditor">重试</button>
@@ -234,6 +238,8 @@ const props = defineProps<{
 
 /** 投稿作者模式：接口、按钮文案、可用字段全都不同 */
 const isAuthorMode = computed(() => props.mode === 'author')
+/** 页头标题：新建与编辑两态 */
+const pageTitle = computed(() => (props.articleId ? '编辑文章' : '写文章'))
 
 const { get, post, put } = useApi()
 const { toast, confirmDialog } = useFeedback()

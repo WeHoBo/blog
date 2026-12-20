@@ -30,12 +30,7 @@ html[data-skin='alpine']:not(.dark) { --page-bg: #eef1fa; }
   background-color: rgb(255 255 255 / .05);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .05);
 }
-/* 导航当前项的底交给滑动玻璃胶囊（.nav-pill），顶栏 a 只留文字（Tailwind text-white）；
-   这里只剩 reference 后台折叠菜单（details 形态，未做胶囊）的老高亮 */
-.edition-admin-mobile a[aria-current='page'] {
-  color: var(--edition-active);
-  background-color: color-mix(in srgb, var(--edition-active) 13%, var(--edition-paper));
-}
+/* 导航当前项的底交给滑动玻璃胶囊（.nav-pill），顶栏 a 只留文字（Tailwind text-white）。 */
 .edition-shell #site-main { padding-top: 4.85rem; }
 .edition-rail { display: none; }
 .edition-wordmark { display: flex; align-items: center; gap: .65rem; font-size: 1.15rem; }
@@ -51,13 +46,12 @@ html[data-skin='alpine']:not(.dark) { --page-bg: #eef1fa; }
   background: var(--edition-paper);
   box-shadow: 0 4px 18px rgb(58 46 37 / .045);
 }
-/* 后台侧栏在参考版式下的当前项：底由 .nav-pill 玻璃胶囊画，不再铺 edition-active 色块 */
-.edition-shell .admin-rail a[aria-current='page'] { background: none; color: #fff; }
-.edition-admin-mobile { margin-bottom: 1rem; padding: .65rem 1rem; border: 1px solid var(--edition-rule); border-radius: .85rem; background: var(--edition-paper); }
-.edition-admin-mobile summary { cursor: pointer; font-size: .875rem; font-weight: 600; }
-.edition-admin-mobile summary span { margin-left: .75rem; color: var(--edition-muted); font-size: .75rem; }
-.edition-admin-mobile nav { margin-top: .8rem; }
-.edition-admin-mobile nav a { padding: .35rem .65rem; border-radius: .4rem; font-size: .8125rem; }
+/* 后台侧栏在参考版式下的当前项：用主题色（橙棕）文字 + 浅底，和晴岚后台保持一致 */
+.edition-shell .admin-rail a[aria-current='page'] {
+  background: color-mix(in srgb, var(--edition-active) 12%, transparent);
+  color: var(--edition-active);
+}
+.edition-shell .admin-rail .admin-user { background: var(--edition-paper); border-color: var(--edition-rule); }
 .edition-shell .writing-sheet input:not([type='checkbox']), .edition-shell .writing-sheet select { min-width: 0; }
 .edition-shell .edition-settings { max-width: none; }
 .edition-shell .edition-settings fieldset { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }

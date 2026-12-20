@@ -1,11 +1,10 @@
 <template>
   <div>
-    <div class="flex justify-between items-center mb-6 gap-3 flex-wrap">
-      <h1 class="text-2xl font-bold">系列管理</h1>
+    <AdminPageHeader class="mb-4">
       <button @click="openDialog()" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">
         新建系列
       </button>
-    </div>
+    </AdminPageHeader>
 
     <p class="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
       系列只负责把已发布的文章归组：删掉系列只会解散分组，文章本身不会被删除。

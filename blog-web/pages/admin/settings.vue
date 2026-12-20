@@ -1,15 +1,33 @@
 ﻿<template>
   <div class="edition-settings max-w-2xl">
-    <h1 class="text-2xl font-bold mb-1">站点设置</h1>
+    <AdminPageHeader class="mb-4" />
+
+    <!-- 二级 Tab（2026-12-20 P4）：字段与保存逻辑都没变，只是把原来一长条分区按主题拆开。
+         用 v-show 而不是 v-if：切换 Tab 不销毁输入框，避免填到一半的值被重置。
+         当前 Tab 记在 ?tab= 上，刷新/分享链接能回到同一个分区。 -->
+    <div class="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700 mb-4" role="tablist" aria-label="系统设置分区">
+      <button v-for="t in TABS" :key="t.id" :id="`tab-${t.id}`" type="button" role="tab"
+        :aria-selected="tab === t.id" :aria-controls="`panel-${t.id}`"
+        class="-mb-px px-3 py-2 text-sm border-b-2 transition inline-flex items-center gap-1.5"
+        :class="tab === t.id
+          ? 'border-primary-600 text-primary-700 dark:text-primary-300 font-medium'
+          : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'"
+        @click="switchTab(t.id)">
+        {{ t.label }}
+        <span v-if="tabDirty(t)" class="w-1.5 h-1.5 rounded-full bg-amber-500" role="status" aria-label="有未保存修改"></span>
+      </button>
+    </div>
+
     <p v-if="loadError" role="alert" class="my-4 text-sm text-red-600">
       站点设置读取失败。
       <button type="button" class="underline" @click="refresh()">重新加载</button>
     </p>
     <p v-else-if="pending" role="status" class="my-4 text-sm">正在读取设置…</p>
-    <fieldset v-if="ready" :disabled="saving" class="mt-4 min-w-0">
+    <fieldset v-if="ready" :disabled="saving" class="min-w-0">
 
     <!-- 基础信息 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4 mb-4">
+    <section v-show="tab === 'basic'" id="panel-basic" role="tabpanel" aria-labelledby="tab-basic"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>基础信息
       </h2>
@@ -24,10 +42,11 @@
       </div>
     </section>
 
-    <!-- 首页横幅 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4 mb-4">
+    <!-- 首页横幅：博主信息 -->
+    <section v-show="tab === 'banner'" id="panel-banner" role="tabpanel" aria-labelledby="tab-banner"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-        <span class="w-1 h-4 bg-primary-600 rounded-full"></span>首页横幅
+        <span class="w-1 h-4 bg-primary-600 rounded-full"></span>博主信息
       </h2>
       <div>
         <label class="field-label" for="set-bloggerName">博主名称</label>
@@ -44,6 +63,14 @@
         <input id="set-bloggerFocus" v-model="form.bloggerFocus" autocomplete="off" class="field" placeholder="Java,AI,Python,Linux,Docker" />
         <p class="hint">用英文逗号分隔，横幅上渲染成一个个小胶囊。最多显示 6 个。</p>
       </div>
+    </section>
+
+    <!-- 外观背景 -->
+    <section v-show="tab === 'appearance'" id="panel-appearance" role="tabpanel" aria-labelledby="tab-appearance"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
+      <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+        <span class="w-1 h-4 bg-primary-600 rounded-full"></span>外观背景
+      </h2>
       <div>
         <label class="field-label" for="set-bgImage">自定义背景图</label>
         <div class="flex gap-2">
@@ -75,7 +102,8 @@
     </section>
 
     <!-- 关于页 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4 mb-4">
+    <section v-show="tab === 'about'" id="panel-about" role="tabpanel" aria-labelledby="tab-about"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>关于页
       </h2>
@@ -87,7 +115,8 @@
     </section>
 
     <!-- AI 助手 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4 mb-4">
+    <section v-show="tab === 'ai'" id="panel-ai" role="tabpanel" aria-labelledby="tab-ai"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 space-y-4">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>AI 助手
       </h2>
@@ -132,7 +161,8 @@
     </section>
 
     <!-- 维护 -->
-    <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-4">
+    <section v-show="tab === 'maintain'" id="panel-maintain" role="tabpanel" aria-labelledby="tab-maintain"
+      class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6">
       <h2 class="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-3">
         <span class="w-1 h-4 bg-primary-600 rounded-full"></span>维护
       </h2>
@@ -146,13 +176,17 @@
           {{ purging ? '清理中…' : '清除页面缓存' }}
         </button>
       </div>
+      <p class="mt-4 text-[11px] text-gray-400 leading-relaxed">
+        申请作者的题目与通过题数在左侧「用户与权限 → 申请设置」，不在这里重复一份。
+      </p>
     </section>
 
-    <div class="sticky bottom-4">
+    <div class="sticky bottom-4 mt-4">
       <button @click="handleSave" :disabled="saving || bgUploading || !hasChanges"
         class="px-6 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm transition disabled:opacity-50 shadow-sm">
         {{ saving ? '保存中…' : '保存' }}
       </button>
+      <span v-if="hasChanges" class="ml-3 text-xs text-amber-600 dark:text-amber-400">有未保存的修改（共 {{ changeCount }} 项）</span>
     </div>
     </fieldset>
   </div>
@@ -166,6 +200,8 @@ import { backgroundAccept, backgroundFormats, validateBackground } from '~/utils
 definePageMeta({ middleware: 'admin', layout: 'admin' })
 const { get, post } = useApi()
 const { toast } = useFeedback()
+const route = useRoute()
+const router = useRouter()
 const bgUploading = ref(false)
 const uploadError = ref('')
 const backgroundStatus = ref('')
@@ -177,6 +213,39 @@ const purgeCache = usePurgeCache()
 
 /** 前台一次显示几个问题（与 AiFloat 保持一致） */
 const SHOW_COUNT = 4
+
+/** 二级 Tab：id 写进 ?tab=，keys 用于「该分区有未保存修改」小圆点 */
+const TABS = [
+  { id: 'basic', label: '基础信息', keys: ['siteName', 'siteDesc'] },
+  { id: 'banner', label: '首页横幅', keys: ['bloggerName', 'bloggerBio', 'bloggerFocus'] },
+  { id: 'appearance', label: '外观背景', keys: ['bgImage'] },
+  { id: 'about', label: '关于页', keys: ['aboutContent'] },
+  { id: 'ai', label: 'AI 助手', keys: ['aiName', 'aiGreeting', 'aiQuestions'] },
+  { id: 'maintain', label: '维护', keys: [] }
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+function validTab(raw: unknown): TabId | null {
+  const id = Array.isArray(raw) ? raw[0] : raw
+  return TABS.some(t => t.id === id) ? (id as TabId) : null
+}
+
+const tab = ref<TabId>(validTab(route.query.tab) || 'basic')
+
+function switchTab(id: TabId) {
+  tab.value = id
+  // 基础信息是默认分区，不往地址栏里塞参数，保持 URL 干净
+  const next = { ...route.query }
+  if (id === 'basic') delete next.tab
+  else next.tab = id
+  router.replace({ query: next })
+}
+
+// 浏览器前进/后退时 Tab 跟着地址栏走
+watch(() => route.query.tab, (v) => {
+  const id = validTab(v)
+  if (id && id !== tab.value) tab.value = id
+})
 
 /** 逗号分隔 → 去空去重 */
 function parseFocus(raw: string): string {
@@ -225,6 +294,12 @@ const changes = computed(() => Object.fromEntries(
   Object.entries(values.value).filter(([key, value]) => baseline.value[key] !== value)
 ))
 const hasChanges = computed(() => Object.keys(changes.value).length > 0)
+const changeCount = computed(() => Object.keys(changes.value).length)
+/** 某个 Tab 里有没有未保存的修改（页签上的琥珀色小圆点） */
+function tabDirty(t: { keys: readonly string[] }) {
+  return t.keys.some(k => k in changes.value)
+}
+
 watch(initial, cfg => {
   if (!cfg) return
   for (const key of Object.keys(form) as (keyof typeof form)[]) form[key] = cfg[key] ?? ''

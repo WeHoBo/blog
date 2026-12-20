@@ -1,19 +1,16 @@
 ﻿<template>
   <div>
-    <div class="flex justify-between items-center mb-6 gap-3 flex-wrap">
-      <h1 class="text-2xl font-bold gradient-text">文章管理</h1>
-      <div class="flex gap-2 flex-wrap">
-        <label class="px-4 py-2 border-2 border-dashed rounded-lg text-sm cursor-pointer hover:border-primary-500 hover:text-primary-500 transition">
-          <input type="file" accept=".md" class="hidden" @change="handleImport" ref="fileInput" />
-          导入 .md
-        </label>
-        <label class="px-4 py-2 border-2 border-dashed rounded-lg text-sm cursor-pointer hover:border-green-500 hover:text-green-500 transition">
-          <input type="file" accept=".docx,.doc" class="hidden" @change="handleWordImport" ref="wordInput" />
-          导入 Word
-        </label>
-        <NuxtLink to="/admin/articles/create" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm">写文章</NuxtLink>
-      </div>
-    </div>
+    <AdminPageHeader class="mb-6">
+      <label class="px-4 py-2 border-2 border-dashed rounded-lg text-sm cursor-pointer hover:border-primary-500 hover:text-primary-500 transition">
+        <input type="file" accept=".md" class="hidden" @change="handleImport" ref="fileInput" />
+        导入 .md
+      </label>
+      <label class="px-4 py-2 border-2 border-dashed rounded-lg text-sm cursor-pointer hover:border-green-500 hover:text-green-500 transition">
+        <input type="file" accept=".docx,.doc" class="hidden" @change="handleWordImport" ref="wordInput" />
+        导入 Word
+      </label>
+      <NuxtLink to="/admin/articles/create" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm">写文章</NuxtLink>
+    </AdminPageHeader>
 
     <!-- Batch actions -->
     <div v-if="selectedIds.length > 0" class="bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 mb-4 flex items-center gap-4 text-sm flex-wrap">

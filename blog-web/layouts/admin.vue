@@ -25,51 +25,57 @@
           <button @click="authStore.logout" class="text-gray-400 hover:text-red-500 transition">退出</button>
         </div>
       </div>
-
-      <!-- 小屏（< lg）没有侧栏，导航退回到「胶囊 + 折行」的老形态。
-           仍然不能用 overflow-x-auto + 隐藏滚动条：栏目变多之后最后一个会被
-           推出可视区，用户根本不知道还有这一项 —— 宁可多占一行也不能让入口消失。
-           断点用 lg 而不是 md：768–1023px 这一段放侧栏的话，
-           正文只剩 792px，宽表格（920px）会被压出横向滚动条。 -->
-      <nav ref="mobNavEl" class="lg:hidden relative container mx-auto px-4 pb-2 max-w-7xl flex flex-wrap items-center gap-0.5">
-        <span ref="mobPillEl" class="nav-pill" :class="{ 'is-ready': mobPillBox.ready }"
-          :style="{ transform: `translate(${mobPillBox.x}px, ${mobPillBox.y}px)`, width: `${mobPillBox.w}px`, height: `${mobPillBox.h}px` }" aria-hidden="true"></span>
-        <NuxtLink v-for="m in menus" :key="m.to" :to="m.to"
-          class="relative z-10 px-2.5 py-1.5 rounded-full text-sm whitespace-nowrap transition-colors"
-          :class="isActive(m.to)
-            ? 'text-white font-medium'
-            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'">{{ m.label }}</NuxtLink>
-      </nav>
     </header>
 
     <div class="admin-workspace relative z-10 flex-1 container mx-auto px-4 py-6 max-w-7xl">
-      <details v-if="reference" ref="mobileAdminNav" class="edition-admin-mobile lg:hidden">
-        <summary>后台导航 <span>{{ menus.find(m => m.to === activeTo)?.label }}</span></summary>
-        <nav aria-label="后台导航" class="flex flex-wrap gap-2">
-          <NuxtLink v-for="m in menus" :key="m.to" :to="m.to" :aria-current="isActive(m.to) ? 'page' : undefined">{{ m.label }}</NuxtLink>
-        </nav>
-      </details>
+      <!-- 小屏（< lg）没有侧栏，改为抽屉式导航：点「导航」从左侧滑出完整菜单 -->
+      <div class="lg:hidden mb-4 flex items-center gap-3">
+        <button type="button" @click="drawerOpen = true"
+          class="inline-flex items-center gap-2 px-3 h-10 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-200"
+          aria-label="打开后台导航">
+          <Menu :size="18" :stroke-width="1.8" aria-hidden="true" />
+          <span>导航</span>
+        </button>
+        <span class="text-sm text-gray-500 dark:text-gray-400 truncate">{{ currentLabel }}</span>
+      </div>
+
       <div class="flex items-start gap-6">
 
-        <!-- 左侧栏（lg 及以上）。13 个入口竖排，比横着排一长条更容易扫；
-             分组标签只是视觉分隔，不参与权限判断。
-             sticky 的 top 与顶栏 56px + 16px 间距对齐，滚到底也还在；
-             自身限高可滚动：条目再多也够得着。 -->
-        <aside class="admin-rail hidden lg:block w-44 shrink-0 sticky top-[4.5rem]">
-          <nav ref="railNavEl" class="relative rounded-xl bg-white/70 dark:bg-white/5 backdrop-blur border border-gray-200 dark:border-gray-700 p-1.5 max-h-[calc(100vh-5.5rem)] overflow-y-auto">
-            <!-- 当前项的滑动玻璃胶囊（跟随 [aria-current="page"] 竖着滑，沿移动方向拉长回弹） -->
-            <span ref="railPillEl" class="nav-pill" :class="{ 'is-ready': railPillBox.ready }"
-              :style="{ transform: `translate(${railPillBox.x}px, ${railPillBox.y}px)`, width: `${railPillBox.w}px`, height: `${railPillBox.h}px` }" aria-hidden="true"></span>
-            <NuxtLink v-if="rail" to="/" class="edition-wordmark"><img src="/logo.svg" alt="" width="34" height="34" /><strong>{{ siteConfig?.siteName || '博观' }}</strong></NuxtLink>
-            <template v-for="(g, gi) in menuGroups" :key="g.label">
-              <p class="px-2.5 pb-1.5 text-[11px] tracking-wider text-gray-400 dark:text-gray-500 select-none"
-                 :class="gi === 0 ? 'pt-1.5' : 'pt-3 mt-2 border-t border-gray-200/80 dark:border-gray-700'">{{ g.label }}</p>
-              <NuxtLink v-for="m in g.items" :key="m.to" :to="m.to"
-                class="relative z-10 block px-2.5 py-1.5 rounded-lg text-sm transition-colors" :aria-current="isActive(m.to) ? 'page' : undefined"
-                :class="isActive(m.to)
-                  ? 'text-white font-medium'
-                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'">{{ m.label }}</NuxtLink>
-            </template>
+        <!-- 左侧栏（lg 及以上）：220px 展开 / 68px 收起，状态记在 localStorage。
+             选中态用主题色（橙棕）而不是深色胶囊；收起后只留图标，文字走 title 悬停提示。 -->
+        <aside class="admin-rail hidden lg:block shrink-0 sticky top-[4.5rem]">
+          <nav class="relative rounded-xl bg-white/95 dark:bg-gray-800/95 backdrop-blur border border-gray-200 dark:border-gray-700 p-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto overflow-x-hidden"
+            :class="collapsed ? 'w-[68px]' : 'w-[220px]'"
+            aria-label="后台导航">
+            <div class="flex items-center mb-2" :class="collapsed ? 'justify-center' : 'justify-between gap-2'">
+              <NuxtLink v-if="rail" to="/" class="edition-wordmark"><img src="/logo.svg" alt="" width="34" height="34" /><strong>{{ siteConfig?.siteName || '博观' }}</strong></NuxtLink>
+              <button type="button" @click="toggleCollapsed"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/10 transition"
+                :title="collapsed ? '展开导航' : '收起导航'" :aria-label="collapsed ? '展开导航' : '收起导航'">
+                <component :is="collapsed ? PanelLeftOpen : PanelLeftClose" :size="18" :stroke-width="1.8" aria-hidden="true" />
+              </button>
+            </div>
+            <AdminNav :groups="menuGroups" :collapsed="collapsed" />
+
+            <!-- 底部当前登录用户：固定贴底（sticky），收起时只留头像首字母 -->
+            <div class="admin-user sticky bottom-0 -mx-2 px-2 mt-3 pt-3 border-t border-gray-200/80 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95"
+              :class="collapsed ? 'flex justify-center' : ''">
+              <div v-if="collapsed"
+                class="flex items-center justify-center w-9 h-9 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-medium"
+                :title="`${userName} · ${roleLabel}`">{{ initial }}</div>
+              <div v-else class="flex items-center gap-2 min-w-0">
+                <span class="flex items-center justify-center w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-medium shrink-0">{{ initial }}</span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-medium text-gray-700 dark:text-gray-200 truncate">{{ userName }}</p>
+                  <p class="text-[11px] text-gray-400 truncate">{{ roleLabel }}</p>
+                </div>
+                <button type="button" @click="authStore.logout"
+                  class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-white/10 transition"
+                  title="退出登录" aria-label="退出登录">
+                  <LogOut :size="16" :stroke-width="1.8" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </nav>
         </aside>
 
@@ -81,6 +87,36 @@
       </div>
     </div>
 
+    <!-- 小屏抽屉导航：与侧栏同一份 menuGroups，路由切换或点遮罩关闭 -->
+    <div v-if="drawerOpen" class="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="后台导航">
+      <div class="absolute inset-0 bg-black/40" @click="drawerOpen = false"></div>
+      <aside class="absolute left-0 top-0 h-full w-[260px] max-w-[85vw] bg-white dark:bg-gray-800 shadow-xl flex flex-col">
+        <div class="flex items-center justify-between px-4 h-14 border-b border-gray-200 dark:border-gray-700 shrink-0">
+          <span class="text-sm font-medium text-gray-900 dark:text-gray-100">后台导航</span>
+          <button type="button" @click="drawerOpen = false"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-white/10 transition"
+            aria-label="关闭后台导航">
+            <X :size="18" :stroke-width="1.8" aria-hidden="true" />
+          </button>
+        </div>
+        <nav class="flex-1 overflow-y-auto px-2 py-3" aria-label="后台导航">
+          <AdminNav :groups="menuGroups" />
+        </nav>
+        <div class="shrink-0 border-t border-gray-200 dark:border-gray-700 p-3 flex items-center gap-2">
+          <span class="flex items-center justify-center w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-medium shrink-0">{{ initial }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-medium text-gray-700 dark:text-gray-200 truncate">{{ userName }}</p>
+            <p class="text-[11px] text-gray-400 truncate">{{ roleLabel }}</p>
+          </div>
+          <button type="button" @click="authStore.logout"
+            class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-white/10 transition"
+            title="退出登录" aria-label="退出登录">
+            <LogOut :size="16" :stroke-width="1.8" aria-hidden="true" />
+          </button>
+        </div>
+      </aside>
+    </div>
+
     <button @click="scrollToTop" v-show="showTopBtn" class="fixed bottom-6 right-6 z-50 w-10 h-10 rounded-full bg-primary-600 text-white shadow-lg hover:bg-primary-700 transition flex items-center justify-center" title="返回顶部" aria-label="返回顶部">
       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
     </button>
@@ -90,94 +126,44 @@
 </template>
 
 <script setup lang="ts">
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
+import { ADMIN_NAV, adminNavGroups, findAdminNavItem } from '~/utils/adminNav'
+
 definePageMeta({ middleware: 'admin' })
 const authStore = useAuthStore()
 const route = useRoute()
 const { current, reference, rail } = useReferenceShell()
 const { visible, mode, setImage } = useWallpaper()
-const mobileAdminNav = ref<HTMLDetailsElement | null>(null)
-watch(() => route.fullPath, () => { if (mobileAdminNav.value) mobileAdminNav.value.open = false })
 useHead({ htmlAttrs: { 'data-skin': () => reference.value ? current.value.id : undefined } })
-
-interface AdminMenu {
-  to: string
-  label: string
-  /** 侧栏分组标题。只是视觉分隔，不参与权限判断 */
-  group: '内容' | '权限' | '系统'
-  /** 仅超管可见（后端对应接口也是 hasRole('super')） */
-  superOnly?: boolean
-}
-
-/**
- * 后台导航项集中在这里，模板里只做循环。
- * 之前是 11 个写死的 `<NuxtLink>`，加一个后台页面要改两处（这里 + 页面本身），
- * 还全都长得一样、看不出「我现在在哪」—— 这也是改成「当前页墨色实心块」的原因。
- *
- * `group` 只影响侧栏里的分组标题，删掉某一组时自动隐藏（`menuGroups` 里 filter 掉了空组）。
- * `superOnly: true` = 只有超级管理员能看到 / 能进（后端对应接口也是 hasRole('super')）。
- * 这里只是把入口藏起来，别指望它当权限用。
- */
-const allMenus: AdminMenu[] = [
-  { to: '/admin/articles', label: '文章', group: '内容' },
-  { to: '/admin/articles/trash', label: '回收站', group: '内容' },
-  { to: '/admin/categories', label: '分类', group: '内容' },
-  { to: '/admin/tags', label: '标签', group: '内容' },
-  { to: '/admin/series', label: '系列', group: '内容' },
-  { to: '/admin/comments', label: '评论', group: '内容' },
-  { to: '/admin/links', label: '友链', group: '内容' },
-  { to: '/admin/users', label: '用户', group: '权限', superOnly: true },
-  { to: '/admin/apply', label: '申请设置', group: '权限', superOnly: true },
-  { to: '/admin/logs', label: '日志', group: '系统' },
-  { to: '/admin/ai/models', label: 'AI 模型', group: '系统', superOnly: true },
-  { to: '/admin/ai/usage', label: 'AI 用量', group: '系统' },
-  { to: '/admin/settings', label: '设置', group: '系统' }
-]
-
-const GROUP_ORDER: AdminMenu['group'][] = ['内容', '权限', '系统']
 
 /**
  * `mounted` 这道开关是为了不触发水合不一致：
  * SSR 时读不到 localStorage，`isSuper` 恒为 false；而客户端 store 一创建就已经拿到用户，
- * 于是首帧就成了「服务端 9 项、客户端 11 项」。挂载后再放开，两边首帧保持一致。
+ * 于是首帧就成了「服务端少几项、客户端多几项」。挂载后再放开，两边首帧保持一致。
  */
 const mounted = ref(false)
-const menus = computed(() => allMenus.filter(m => !m.superOnly || (mounted.value && authStore.isSuper)))
+const collapsed = ref(false)
+const drawerOpen = ref(false)
 
-/** 按 GROUP_ORDER 分组；空组直接丢掉，免得侧栏出现一个只有标题没有条目的「权限」 */
-const menuGroups = computed(() =>
-  GROUP_ORDER.map(label => ({
-    label,
-    items: menus.value.filter(m => m.group === label)
-  })).filter(g => g.items.length > 0)
-)
+/** 菜单项集中定义在 utils/adminNav.ts（唯一数据源），这里只按权限过滤 */
+const menus = computed(() => ADMIN_NAV.filter(m => !m.superOnly || (mounted.value && authStore.isSuper)))
+const menuGroups = computed(() => adminNavGroups(menus.value))
 
-// ⚠️ 必须放在 menus / menuGroups 之后：useSlidingPill 里的 watch(deps) 会在 setup 时
-// 立即跑一次 getter 收集依赖，引用了还没初始化的 menus 会抛 ReferenceError（SSR 直接 500）。
-// 后台两套菜单（lg+ 侧栏 / lg- 顶栏横排）各挂一个滑动玻璃胶囊：跟着当前项滑，位移方向拉长回弹
-const railNavEl = ref<HTMLElement | null>(null)
-const railPillEl = ref<HTMLElement | null>(null)
-const { box: railPillBox } = useSlidingPill(railNavEl, railPillEl, () => [route.fullPath, menus.value.length])
+const currentLabel = computed(() => findAdminNavItem(route.path)?.label || '后台')
+const userName = computed(() => authStore.user?.nickname || authStore.user?.username || '未登录')
+const roleLabel = computed(() => authStore.roleLabel || '')
+const initial = computed(() => (userName.value || '?').trim().slice(0, 1).toUpperCase())
 
-const mobNavEl = ref<HTMLElement | null>(null)
-const mobPillEl = ref<HTMLElement | null>(null)
-const { box: mobPillBox } = useSlidingPill(mobNavEl, mobPillEl, () => [route.fullPath, menus.value.length])
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value
+  try { localStorage.setItem('admin-rail-collapsed', collapsed.value ? '1' : '0') } catch { /* 隐私模式忽略 */ }
+}
 
-/**
- * 高亮判定：只看**最长**的那条匹配。
- * 不能只用 startsWith —— 「/admin/articles」会把「/admin/articles/trash」也点亮，
- * 于是回收站里永远有两个亮着的项。取最长匹配就自然解决了。
- */
-const activeTo = computed(() => {
-  const path = route.path.replace(/\/+$/, '')
-  let best = ''
-  for (const m of menus.value) {
-    if ((path === m.to || path.startsWith(m.to + '/')) && m.to.length > best.length) {
-      best = m.to
-    }
-  }
-  return best
-})
-const isActive = (to: string) => activeTo.value === to
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') drawerOpen.value = false
+}
+
+watch(() => route.fullPath, () => { drawerOpen.value = false })
 
 const progress = ref(0)
 const showTopBtn = ref(false)
@@ -201,11 +187,14 @@ function onScroll() {
 
 onMounted(() => {
   mounted.value = true
+  try { collapsed.value = localStorage.getItem('admin-rail-collapsed') === '1' } catch { /* 隐私模式忽略 */ }
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onKeydown)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onKeydown)
   if (rafId) cancelAnimationFrame(rafId)
 })
 

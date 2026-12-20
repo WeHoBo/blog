@@ -1,9 +1,8 @@
 ﻿<template>
   <div>
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-2xl font-bold">分类管理</h1>
+    <AdminPageHeader class="mb-6">
       <button @click="openDialog()" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">添加一级分类</button>
-    </div>
+    </AdminPageHeader>
 
     <div class="space-y-3">
       <div v-for="parent in topCategories" :key="parent.id" class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">

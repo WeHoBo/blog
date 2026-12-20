@@ -1,9 +1,8 @@
 <template>
   <div>
-    <div class="flex justify-between items-center mb-6 gap-3 flex-wrap">
-      <h1 class="text-2xl font-bold">回收站</h1>
+    <AdminPageHeader class="mb-6">
       <NuxtLink to="/admin/articles" class="text-sm text-gray-500 hover:text-primary-500">← 返回文章管理</NuxtLink>
-    </div>
+    </AdminPageHeader>
 
     <p v-if="!isSuper" class="text-xs text-gray-400 mb-4">彻底删除不可恢复，只有超级管理员能操作；这里只提供「恢复」。</p>
 

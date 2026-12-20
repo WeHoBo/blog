@@ -1,17 +1,11 @@
 <template>
   <div>
-    <div class="flex justify-between items-start gap-3 flex-wrap mb-6">
-      <div>
-        <h1 class="text-2xl font-bold">申请设置</h1>
-        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          首页「申请管理员发布文章」弹窗里的题目。答对 {{ passCount }} 题即自动获得作者权限（提交文章需你审核）。
-        </p>
-      </div>
+    <AdminPageHeader class="mb-6" :description="`首页「申请管理员发布文章」弹窗里的题目。答对 ${form.passCount} 题即自动获得作者权限（提交文章需你审核）。`">
       <button @click="openDialog()" :disabled="questions.length >= 5"
         class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 disabled:opacity-40 transition">
         添加题目
       </button>
-    </div>
+    </AdminPageHeader>
 
     <!-- 全局设置 -->
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 sm:p-5 mb-4">

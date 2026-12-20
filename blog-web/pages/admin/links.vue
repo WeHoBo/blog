@@ -1,9 +1,8 @@
 ﻿<template>
   <div>
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-2xl font-bold">友链管理</h1>
+    <AdminPageHeader class="mb-6">
       <button @click="openDialog()" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 transition">添加友链</button>
-    </div>
+    </AdminPageHeader>
 
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
       <div class="overflow-x-auto">

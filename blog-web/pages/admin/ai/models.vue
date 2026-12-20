@@ -1,22 +1,14 @@
 <template>
   <div class="space-y-6">
     <!-- 标题 -->
-    <div class="flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <h1 class="text-2xl font-bold">AI 模型</h1>
-        <p class="text-xs text-gray-400 mt-1">
-          这里改完最迟 5 秒对全体用户生效，无需重启服务。
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <NuxtLink to="/admin/ai/usage" class="px-3 py-2 text-sm rounded-md border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 transition">
-          用量分析
-        </NuxtLink>
-        <button class="px-3 py-2 text-sm rounded-md bg-ink text-paper hover:opacity-90 transition" @click="openCreate">
-          新增模型
-        </button>
-      </div>
-    </div>
+    <AdminPageHeader description="这里改完最迟 5 秒对全体用户生效，无需重启服务。">
+      <NuxtLink to="/admin/ai/usage" class="px-3 py-2 text-sm rounded-md border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:border-primary-400 hover:text-primary-600 transition">
+        用量分析
+      </NuxtLink>
+      <button class="px-3 py-2 text-sm rounded-md bg-ink text-paper hover:opacity-90 transition" @click="openCreate">
+        新增模型
+      </button>
+    </AdminPageHeader>
 
     <!-- 当前生效 -->
     <div class="grid gap-4 sm:grid-cols-3">

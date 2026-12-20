@@ -1,18 +1,15 @@
 <template>
   <div>
-    <div class="flex items-center justify-between gap-4 mb-6 flex-wrap">
-      <h1 class="text-2xl font-bold">操作日志</h1>
+    <AdminPageHeader class="mb-6">
       <!-- 筛选用胶囊按钮，与后台其他页导航保持一致；动作按钮一律墨色 -->
-      <div class="flex items-center gap-2">
-        <button v-for="opt in FILTERS" :key="opt.value" type="button" @click="status = opt.value"
-          class="px-3 py-1.5 rounded-full border text-xs transition"
-          :class="status === opt.value
-            ? 'bg-gray-900 text-white border-gray-900 dark:bg-gray-100 dark:text-gray-900 dark:border-gray-100'
-            : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'">
-          {{ opt.label }}
-        </button>
-      </div>
-    </div>
+      <button v-for="opt in FILTERS" :key="opt.value" type="button" @click="status = opt.value"
+        class="px-3 py-1.5 rounded-full border text-xs transition"
+        :class="status === opt.value
+          ? 'bg-gray-900 text-white border-gray-900 dark:bg-gray-100 dark:text-gray-900 dark:border-gray-100'
+          : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5'">
+        {{ opt.label }}
+      </button>
+    </AdminPageHeader>
 
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
       <div class="overflow-x-auto">

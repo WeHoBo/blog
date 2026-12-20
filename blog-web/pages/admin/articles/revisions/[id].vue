@@ -1,9 +1,8 @@
 <template>
   <div>
-    <div class="flex justify-between items-center mb-6 gap-3 flex-wrap">
-      <h1 class="text-2xl font-bold">版本历史</h1>
+    <AdminPageHeader class="mb-6" title="版本历史" description="每次保存都会自动留一份快照，最多保留 30 份">
       <NuxtLink :to="`/admin/articles/${articleId}`" class="text-sm text-gray-500 hover:text-primary-500">← 返回编辑</NuxtLink>
-    </div>
+    </AdminPageHeader>
 
     <div v-if="loading" class="text-center py-10 text-gray-400">加载中...</div>
     <div v-else-if="revisions.length === 0" class="text-center py-16 text-gray-400">

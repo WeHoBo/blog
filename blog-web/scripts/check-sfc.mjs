@@ -32,6 +32,11 @@ const DEFAULT_FILES = [
   'pages/series/[slug].vue',
   'pages/admin/series/index.vue',
   'utils/series.ts',
+  // 2026-12-20 后台导航重构（P0）：统一元数据 + 侧栏/抽屉 + 页头 + 工作台
+  'utils/adminNav.ts',
+  'components/AdminNav.vue',
+  'components/AdminPageHeader.vue',
+  'pages/admin/index.vue',
   'components/ScrollPane.vue',
   'components/FeaturedStack.vue',
   'components/ArticleEditor.vue',
@@ -82,6 +87,7 @@ const DEFAULT_FILES = [
   'pages/admin/apply.vue',
   'pages/admin/users.vue',
   'pages/admin/logs.vue',
+  'pages/admin/settings.vue',
   'layouts/admin.vue',
   'components/Pagination.vue',
   // 账号体系（手机号 + 密码登录）

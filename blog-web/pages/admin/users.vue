@@ -1,9 +1,8 @@
 ﻿<template>
   <div>
-    <div class="flex items-baseline justify-between mb-6 gap-3 flex-wrap">
-      <h1 class="text-2xl font-bold">用户管理</h1>
+    <AdminPageHeader class="mb-6">
       <p class="text-xs text-gray-400">共 {{ users.length }} 个账号</p>
-    </div>
+    </AdminPageHeader>
 
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
