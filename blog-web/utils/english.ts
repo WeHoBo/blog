@@ -22,15 +22,25 @@ export interface Definition {
   example: string
   translation: string
 }
+export type EnglishScope = 'word' | 'text' | 'all'
+export interface EnglishSearchHit {
+  field: 'spelling' | 'meaning' | 'example' | 'translation'
+  /** 例句 / 例句翻译命中时的上下文片段；单词与译文命中为 null */
+  text?: string | null
+}
 export interface EnglishWord {
   id: number
   content: Definition
   trunkIds: number[]
   branchIds: number[]
   level: number
+  hits?: EnglishSearchHit[]
 }
 export interface EnglishPage { items: EnglishWord[], total: number, page: number, size: number }
-export interface EnglishQuery { trunkId?: number, branchId?: number, q?: string, page?: number, size?: number, level?: number }
+export interface EnglishQuery { trunkId?: number, branchId?: number, q?: string, page?: number, size?: number, level?: number, scope?: EnglishScope }
+export interface ConfusableWord { id: number, spelling: string, phonetic: string, pos: string, meaning: string }
+export interface ConfusableUnit { id: number, name: string, words: ConfusableWord[] }
+export interface UnitInput { name: string, wordIds?: number[] }
 export interface ImportResult { count: number, added: number, duplicates: number, preview: Definition[] }
 export const englishFields = [
   { key: 'spelling', name: '单词', limit: 100 },
@@ -41,6 +51,23 @@ export const englishFields = [
   { key: 'translation', name: '例句翻译', limit: 1000 }
 ] as const
 export const englishLevels = ['尚未学习', '不认识', '模糊', '认识', '熟练', '已掌握']
+/** 检索范围：仅单词 / 单词+译文 / 全部（含例句与例句翻译） */
+export const englishScopes = [
+  { value: 'word', name: '仅单词' },
+  { value: 'text', name: '单词 + 译文' },
+  { value: 'all', name: '全部（含例句）' }
+] as const
+/** 默认检索范围（后台默认也读它；想收紧默认范围只改这一处） */
+export const ENGLISH_DEFAULT_SCOPE: EnglishScope = 'all'
+export const searchHitNames: Record<EnglishSearchHit['field'], string> = {
+  spelling: '命中单词',
+  meaning: '命中译文',
+  example: '命中例句',
+  translation: '命中例句翻译'
+}
+export function searchHitName(field: string) {
+  return searchHitNames[field as EnglishSearchHit['field']] || '命中内容'
+}
 export const trunkCodes = ['ROOT', 'GRAD', 'CET-4', 'CET-6']
 export const wordUrl = (trunkId?: number, branchId?: number) => ({
   path: '/english/words', query: { trunk: trunkId, branch: branchId }

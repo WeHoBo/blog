@@ -10,6 +10,9 @@ it('findAdminNavItem uses longest prefix match', () => {
   expect(findAdminNavItem('/admin/articles/trash')?.label).toBe('回收站')
   expect(findAdminNavItem('/admin/series')?.label).toBe('系列管理')
   expect(findAdminNavItem('/admin/ai/usage')?.label).toBe('AI 用量')
+  // 防混淆词库挂在英语树下的子路由，侧栏仍高亮「英语树」
+  expect(findAdminNavItem('/admin/english')?.label).toBe('英语树')
+  expect(findAdminNavItem('/admin/english/confusable')?.label).toBe('英语树')
 })
 
 it('findAdminNavItem does not map unknown admin paths to 工作台', () => {

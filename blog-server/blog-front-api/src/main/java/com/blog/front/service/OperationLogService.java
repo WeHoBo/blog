@@ -160,7 +160,12 @@ public class OperationLogService {
             "execution(* com.blog.front.english.EnglishController.editWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.deleteWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.upload(..)) || " +
-            "execution(* com.blog.front.english.EnglishController.clearWords(..))")
+            "execution(* com.blog.front.english.EnglishController.clearWords(..)) || " +
+            // 防混淆词库（单元词库）写操作
+            "execution(* com.blog.front.english.EnglishConfusableController.create(..)) || " +
+            "execution(* com.blog.front.english.EnglishConfusableController.rename(..)) || " +
+            "execution(* com.blog.front.english.EnglishConfusableController.delete(..)) || " +
+            "execution(* com.blog.front.english.EnglishConfusableController.members(..))")
     public void writeOperations() {
     }
 
@@ -331,6 +336,11 @@ public class OperationLogService {
             case "EnglishController#deleteWord" -> "删除英语单词";
             case "EnglishController#upload" -> "导入英语词库";
             case "EnglishController#clearWords" -> "清空英语词库";
+            // 防混淆词库（单元词库）
+            case "EnglishConfusableController#create" -> "新增防混淆单元词库";
+            case "EnglishConfusableController#rename" -> "重命名防混淆单元词库";
+            case "EnglishConfusableController#delete" -> "删除防混淆单元词库";
+            case "EnglishConfusableController#members" -> "调整防混淆单元词库单词";
             default -> {
                 // 新增切点但忘了写动作名时，至少落到可读的通用名，不绝写错类
                 if ("CommentAdminController".equals(declaring) && "handleReport".equals(method)) {
@@ -378,7 +388,7 @@ public class OperationLogService {
         if ("AdminSeriesController".equals(declaring)) {
             return "series";
         }
-        if ("EnglishController".equals(declaring)) {
+        if ("EnglishController".equals(declaring) || "EnglishConfusableController".equals(declaring)) {
             return "english";
         }
         return "article";

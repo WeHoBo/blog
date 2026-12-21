@@ -82,6 +82,11 @@ class OperationLogAuditCoverageTest {
                 "EnglishController.deleteWord",
                 "EnglishController.upload",
                 "EnglishController.clearWords",
+                // 防混淆词库（单元词库）
+                "EnglishConfusableController.create",
+                "EnglishConfusableController.rename",
+                "EnglishConfusableController.delete",
+                "EnglishConfusableController.members",
         };
         for (String sig : required) {
             assertTrue(p.contains(sig), "切点缺少: " + sig);
@@ -183,6 +188,12 @@ class OperationLogAuditCoverageTest {
                 new Object[]{null, 1, null, false}));
         assertEquals("清空英语词库", service.actionOf("EnglishController", "clearWords", "english", true));
         assertEquals("english", service.targetTypeOf("EnglishController", "clearWords"));
+        // 防混淆词库（单元词库）
+        assertEquals("新增防混淆单元词库", service.actionOf("EnglishConfusableController", "create", "english", true));
+        assertEquals("重命名防混淆单元词库", service.actionOf("EnglishConfusableController", "rename", "english", true));
+        assertEquals("删除防混淆单元词库（失败）", service.actionOf("EnglishConfusableController", "delete", "english", false));
+        assertEquals("调整防混淆单元词库单词", service.actionOf("EnglishConfusableController", "members", "english", true));
+        assertEquals("english", service.targetTypeOf("EnglishConfusableController", "members"));
         // 同名 create/update 不能串到文章上
         assertEquals("新增文章", service.actionOf("ArticleController", "create", "article", true));
     }

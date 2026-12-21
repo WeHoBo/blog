@@ -386,8 +386,15 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(words, 'auth.isSuper', '按熟练度筛选只给超管')
   must(words, 'englishScope', '非法 trunk/branch 参数走兜底，不白屏')
   must(words, 'aria-label="检索当前词库"', '各单词区都有检索框')
+  must(words, 'searchScope', '检索范围可选（仅单词 / 单词+译文 / 全部）')
+  must(words, 'scope: searchScope.value', '单词页检索把范围传给后端')
+  must(words, 'searchHitName', '命中来源标签（单词 / 译文 / 例句 / 例句翻译）')
+  must(words, 'hit.text', '命中例句时显示上下文片段，解释为何被搜到')
 
-  const admin = norm(read('pages/admin/english.vue'))
+  if (existsSync(resolve(ROOT, 'pages/admin/english.vue'))) {
+    throw new Error('pages/admin/english.vue 与 pages/admin/english/ 目录并存会让子路由嵌套，管理页必须用 pages/admin/english/index.vue')
+  }
+  const admin = norm(read('pages/admin/english/index.vue'))
   must(admin, '<AdminPageHeader', '后台页头统一')
   if ((admin.match(/<script setup/g) || []).length !== 1) throw new Error('后台英语树页只能有一个 <script setup>（曾重复出现两个导致 SFC 编译失败）')
   must(admin, "api.save('words'", '单词增改')
@@ -401,10 +408,45 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(admin, '不可撤销', '确认文案提示不可撤销')
   must(admin, '导入词库', 'CSV / Excel 批量导入')
   must(admin, 'saving', '写操作防重复提交')
+  must(admin, 'to="/admin/english/confusable"', '页头有「防混淆词库」入口')
+  must(admin, '防混淆词库', '按钮名称叫「防混淆词库」')
+  if (admin.indexOf('防混淆词库') > admin.indexOf('查看英语树')) {
+    throw new Error('「防混淆词库」按钮必须放在「查看英语树」左边')
+  }
+  must(admin, 'englishScopes', '后台检索也可切换范围')
+  must(admin, 'scope: searchScope.value', '后台检索把范围传给后端')
+  must(admin, 'searchHitName', '后台列表显示命中来源')
+  must(admin, 'hit.text', '后台列表显示命中例句片段')
+
+  const confusable = norm(read('pages/admin/english/confusable.vue'))
+  must(confusable, "definePageMeta({ layout: 'admin', middleware: 'admin' })", '防混淆词库是后台页，需管理员中间件')
+  if ((confusable.match(/<script setup/g) || []).length !== 1) throw new Error('防混淆词库页只能有一个 <script setup>')
+  must(confusable, '<AdminPageHeader', '防混淆词库页头统一')
+  must(confusable, 'api.units()', '列表读取单元词库（useAsyncData）')
+  must(confusable, 'api.saveUnit(', '新建 / 重命名单元词库')
+  must(confusable, 'api.removeUnit(', '删除单元词库走后端接口')
+  must(confusable, 'api.unitMembers(', '添加 / 移出单词走成员接口')
+  must(confusable, '不会删除单词本身', '删除单元词库只解散分组，不删单词')
+  must(confusable, 'unit-grid', '多个单元词库分开平铺展示')
+  must(confusable, 'activeUnit', '选中哪个单元词库就只管理哪一组单词')
+  must(confusable, 'englishScopes', '检索单词时可切换检索范围')
+  must(confusable, 'searchHitName', '检索结果标注命中来源')
+  must(confusable, 'api.words(', '复用词库检索接口查找要添加的单词')
+  must(confusable, '新建并添加', '还没有单元词库时检索后可直接新建并添加')
+  must(confusable, 'saving', '写操作防重复提交')
 
   const util = norm(read('utils/english.ts'))
   must(util, "['尚未学习', '不认识', '模糊', '认识', '熟练', '已掌握']", '熟练度档位：不认识 / 模糊 / 认识 / 熟练 / 已掌握')
-  must(norm(read('composables/useEnglish.ts')), "admin + 'vocabulary/clear'", '清空接口走统一封装')
+  must(util, "name: '仅单词'", '检索范围：仅单词')
+  must(util, "name: '单词 + 译文'", '检索范围：单词 + 译文')
+  must(util, "name: '全部（含例句）'", '检索范围：全部（含例句）')
+  must(util, 'ENGLISH_DEFAULT_SCOPE', '默认检索范围集中在一个常量，方便后续收紧')
+  must(util, "example: '命中例句'", '命中来源标签：命中例句')
+  must(util, "translation: '命中例句翻译'", '命中来源标签：命中例句翻译')
+  const useEng = norm(read('composables/useEnglish.ts'))
+  must(useEng, "admin + 'vocabulary/clear'", '清空接口走统一封装')
+  must(useEng, "admin + 'units'", '防混淆词库接口走统一封装')
+  must(useEng, "admin + 'units/' + unitId + '/members'", '单元词库成员接口走统一封装')
 
   // 英语树叶片改版（2026-12-21）：隐形叶片 + 悬停提示 + 大量聚合
   const leafLayout = norm(read('utils/englishLeaves.ts'))
@@ -430,6 +472,11 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(sql, 'CREATE TABLE IF NOT EXISTS english_progress', '熟练度表（按用户）')
   must(sql, 'CREATE TABLE IF NOT EXISTS english_word_branch', '枝干成员表（同一词可进多个枝干）')
   must(sql, "VALUES (1, '考研词汇'), (2, '四级词汇'), (3, '六级词汇')", '三个主干：考研 / 四级 / 六级')
+  const unitSql = norm(read('../blog-server/sql/english-confusable.sql'))
+  must(unitSql, 'CREATE TABLE IF NOT EXISTS english_confusable_unit', '防混淆单元词库表')
+  must(unitSql, 'CREATE TABLE IF NOT EXISTS english_confusable_member', '单元词库成员表')
+  must(unitSql, 'ON DELETE CASCADE', '删单元词库/删单词时靠外键级联，不手动删词')
+  must(unitSql, 'REFERENCES english_word(id)', '成员指向英语单词')
   const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java'
   if (existsSync(resolve(ROOT, ctlPath))) {
     const ctl = norm(read(ctlPath))
@@ -444,8 +491,19 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
     const lib = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishLibrary.java'))
     must(lib, 'EnglishSearch.contains(term)', '子串检索：每个词项都用 %term% 查单词本身（don → abandon）')
     must(lib, 'EnglishSearch.startsWith(q)', '前缀命中保留，用于排序')
+    must(lib, 'EnglishSearch.fields(scope)', '检索按范围收敛到单词 / 译文 / 例句字段')
+    must(lib, 'EnglishSearch.hits(definition, searchTokens, scope)', '返回命中来源与例句片段')
     const search = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishSearch.java'))
     must(search, 'raw.replace("!", "!!").replace("%", "!%").replace("_", "!_")', 'LIKE 转义顺序：先 ! 再 % _')
+    must(search, 'normalizeScope', '检索范围白名单校验（word / text / all，缺省 all）')
+    must(search, 'static List<SearchHit> hits(', '命中来源计算集中在一处')
+    const unitCtl = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishConfusableController.java'))
+    must(unitCtl, '@RequestMapping("/api/english/admin/units")', '防混淆词库接口挂在英语树管理路径下')
+    must(unitCtl, '@PreAuthorize("hasRole(\'admin\')")', '防混淆词库写接口要求管理员')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/service/OperationLogService.java')),
+      'EnglishConfusableController.members', '调整单元词库成员要进操作日志')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/service/OperationLogService.java')),
+      '新增防混淆单元词库', '新建单元词库的审计动作名')
   }
 })
 

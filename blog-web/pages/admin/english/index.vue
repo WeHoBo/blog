@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowUpRight, FileUp, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next'
-import { englishError, englishFields, englishLevels, wordOrigins, wordUrl, type EnglishTree, type EnglishWord, type EnglishBranch, type ImportResult, type EnglishPage, type Definition } from '~/utils/english'
+import { ArrowUpRight, FileUp, Pencil, Plus, Search, Shuffle, Trash2 } from 'lucide-vue-next'
+import { ENGLISH_DEFAULT_SCOPE, englishError, englishFields, englishLevels, englishScopes, searchHitName, wordOrigins, wordUrl, type EnglishScope, type EnglishTree, type EnglishWord, type EnglishBranch, type ImportResult, type EnglishPage, type Definition } from '~/utils/english'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '英语树管理 · 博观' })
@@ -11,6 +11,7 @@ const tree = ref<EnglishTree>()
 const filter = ref<number>()
 const query = ref('')
 const text = ref('')
+const searchScope = ref<EnglishScope>(ENGLISH_DEFAULT_SCOPE)
 const trunk = ref(1)
 const branch = ref<number>()
 const destination = ref<number>()
@@ -52,7 +53,7 @@ async function reload(page = 1, withTree = true) {
       if (!active.value?.branches.some(b => b.id === destination.value)) destination.value = undefined
     }
     const data = await api.words({ trunkId: trunk.value, branchId: branch.value, page, size: 20,
-      q: query.value, level: auth.isSuper ? filter.value : undefined })
+      q: query.value, scope: searchScope.value, level: auth.isSuper ? filter.value : undefined })
     if (serial === current) results.value = data
   } catch (err) {
     if (serial === current) error.value = englishError(err)
@@ -160,6 +161,7 @@ function batch(remove = false) {
 <template>
   <div class="english-admin">
     <AdminPageHeader>
+      <NuxtLink to="/admin/english/confusable" class="action"><Shuffle :size="16" />防混淆词库</NuxtLink>
       <NuxtLink to="/english" class="action">查看英语树 <ArrowUpRight :size="15" /></NuxtLink>
       <button class="action" :disabled="!tree || saving" @click="openDialog('import')"><FileUp :size="16" />导入词库</button>
       <button v-if="auth.isSuper" class="action danger" :disabled="!tree?.total || saving" @click="clearAll">
@@ -196,6 +198,9 @@ function batch(remove = false) {
     <section class="box" :aria-busy="busy">
       <form role="search" class="search" @submit.prevent="search">
         <input v-model="text" type="search" placeholder="在当前范围搜索单词、中文或例句" aria-label="关键词" maxlength="100" />
+        <select v-model="searchScope" aria-label="检索范围" title="检索范围" @change="search">
+          <option v-for="s in englishScopes" :key="s.value" :value="s.value">{{ s.name }}</option>
+        </select>
         <select v-if="auth.isSuper" v-model="filter" aria-label="按我的熟练度筛选" @change="search">
           <option :value="undefined">全部熟练度</option>
           <option v-for="(level,i) in englishLevels" :key="level" :value="i">{{ level }}</option>
@@ -225,6 +230,11 @@ function batch(remove = false) {
           <div class="term">
             <strong>{{ w.content.spelling }}</strong> <span>{{ w.content.phonetic }}</span>
             <p>{{ w.content.pos }} {{ w.content.meaning }}</p>
+            <p v-if="w.hits?.length" class="hits" aria-label="检索命中位置">
+              <span v-for="hit in w.hits" :key="hit.field" class="hit">
+                <b>{{ searchHitName(hit.field) }}</b><template v-if="hit.text"> {{ hit.text }}</template>
+              </span>
+            </p>
           </div>
           <div class="tags">
             <p v-for="origin in wordOrigins(tree, w)" :key="origin.id">
@@ -335,6 +345,9 @@ article { display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 78
 .bulk { margin-bottom:12px }
 .term strong { font:600 19px Georgia,serif }
 .term p,.tags p { margin-top:3px }
+.hits { display:flex;flex-wrap:wrap;gap:4px 8px }
+.hit { max-width:100%;font-size:12px;line-height:1.5;color:var(--muted) }
+.hit b { color:var(--tone);font-weight:600;white-space:nowrap }
 .row-tools button { width:35px }
 .pager,footer { justify-content:flex-end }
 .pager span { margin-right:auto }

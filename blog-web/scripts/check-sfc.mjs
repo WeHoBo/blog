@@ -103,7 +103,8 @@ const DEFAULT_FILES = [
   // 英语树（2026-12-21）：树页 / 单词页 / 后台词库管理 / 类型与工具
   'pages/english/index.vue',
   'pages/english/words.vue',
-  'pages/admin/english.vue',
+  'pages/admin/english/index.vue',
+  'pages/admin/english/confusable.vue',
   'utils/english.ts',
   'utils/englishLeaves.ts',
   'composables/useEnglish.ts',

@@ -1,4 +1,4 @@
-import { englishQuery, type EnglishPage, type EnglishQuery, type EnglishTree, type ImportResult } from '~/utils/english'
+import { englishQuery, type ConfusableUnit, type EnglishPage, type EnglishQuery, type EnglishTree, type ImportResult, type UnitInput } from '~/utils/english'
 
 interface Envelope<T> { code: number, message: string, data: T }
 
@@ -28,6 +28,14 @@ export function useEnglish() {
       if (branch) form.append('branchId', String(branch))
       form.append('preview', String(preview))
       return unwrap(api.post<Envelope<ImportResult>>(admin + 'import', form))
-    }
+    },
+    // 防混淆词库（单元词库）
+    units: () => unwrap(api.get<Envelope<ConfusableUnit[]>>(admin + 'units')),
+    saveUnit: (id: number | undefined, body: UnitInput) => id
+      ? unwrap(api.put<Envelope<void>>(admin + 'units/' + id, body))
+      : unwrap(api.post<Envelope<number>>(admin + 'units', body)),
+    removeUnit: (id: number) => unwrap(api.del<Envelope<void>>(admin + 'units/' + id)),
+    unitMembers: (unitId: number, wordIds: number[], remove: boolean) =>
+      unwrap(api.post<Envelope<void>>(admin + 'units/' + unitId + '/members', { wordIds, remove }))
   }
 }

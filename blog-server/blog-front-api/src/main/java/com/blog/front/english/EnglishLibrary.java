@@ -49,6 +49,7 @@ public class EnglishLibrary {
         int page = filter.page() == null ? 1 : filter.page();
         int size = filter.size() == null ? 20 : filter.size();
         if (page < 1 || page > 1_000_000 || size < 1 || size > 100) throw invalid("分页参数超出范围");
+        String scope = EnglishSearch.normalizeScope(filter.scope());
         var params = new MapSqlParameterSource("uid", userId)
                 .addValue("limit", size).addValue("offset", (page - 1) * size);
         String from = """
@@ -73,21 +74,28 @@ public class EnglishLibrary {
             from += filter.level() == 0 ? " AND p.word_id IS NULL" : " AND p.level=:level";
         }
         String order = " ORDER BY w.spelling, w.id";
+        List<String> searchTokens = new ArrayList<>();
         if (filter.q() != null && !filter.q().isBlank()) {
             String q = EnglishTerms.clean(filter.q().replace('’', '\''), "关键词", 100);
             var terms = EnglishTerms.search(q);
+            searchTokens.addAll(terms);
             params.addValue("exact", q).addValue("prefix", EnglishSearch.startsWith(q))
                     .addValue("wholeSub", EnglishSearch.contains(q));
-            // 每个词项两种命中方式：单词本身包含这个片段（子串，如 don → abandon），
-            // 或倒排索引里有这个词项（中文译文 / 例句）。多个词项仍是 AND，前缀命中单独保留。
+            // 按范围逐字段匹配：每个词项必须落在任一允许字段里（子串，如 don → abandon），
+            // 多个词项仍是 AND。范围只在单词 / 译文 / 例句 / 例句翻译中逐步放开。
+            List<String> fields = EnglishSearch.fields(scope);
             StringBuilder match = new StringBuilder(" AND (w.spelling LIKE :prefix ESCAPE '!' OR (");
             int i = 0;
             for (String term : terms) {
                 if (i > 0) match.append(" AND ");
                 String key = Integer.toString(i++);
-                params.addValue("sub" + key, EnglishSearch.contains(term)).addValue("term" + key, term);
-                match.append("(w.spelling LIKE :sub").append(key).append(" ESCAPE '!'")
-                        .append(" OR w.id IN (SELECT word_id FROM english_term WHERE term=:term").append(key).append("))");
+                params.addValue("sub" + key, EnglishSearch.contains(term));
+                match.append('(');
+                for (int f = 0; f < fields.size(); f++) {
+                    if (f > 0) match.append(" OR ");
+                    match.append("w.").append(fields.get(f)).append(" LIKE :sub").append(key).append(" ESCAPE '!'");
+                }
+                match.append(')');
             }
             from += match.append("))");
             order = " ORDER BY (w.spelling=:exact) DESC, (w.spelling LIKE :prefix ESCAPE '!') DESC, "
@@ -99,10 +107,14 @@ public class EnglishLibrary {
         page = Math.min(page, (total - 1) / size + 1);
         params.addValue("offset", (page - 1) * size);
         List<Word> words = db.query("SELECT w.*, COALESCE(p.level,0) AS mastery " + from + order + " LIMIT :limit OFFSET :offset",
-                params, (rs, n) -> new Word(rs.getLong("id"), new Definition(rs.getString("spelling"),
-                        rs.getString("phonetic"), rs.getString("pos"), rs.getString("meaning"),
-                        rs.getString("example"), rs.getString("translation")), rs.getInt("mastery"),
-                        new ArrayList<>(), new ArrayList<>()));
+                params, (rs, n) -> {
+                    Definition definition = new Definition(rs.getString("spelling"),
+                            rs.getString("phonetic"), rs.getString("pos"), rs.getString("meaning"),
+                            rs.getString("example"), rs.getString("translation"));
+                    return new Word(rs.getLong("id"), definition, rs.getInt("mastery"),
+                            new ArrayList<>(), new ArrayList<>(),
+                            EnglishSearch.hits(definition, searchTokens, scope));
+                });
         // 只对当前页批量补齐全部归属，不能把上面的 scope 条件带到这里。
         Map<Long, Word> byId = new HashMap<>();
         words.forEach(word -> byId.put(word.id(), word));

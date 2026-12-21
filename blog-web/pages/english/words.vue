@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, List, Search, SlidersHorizontal, Volume2 } from 'lucide-vue-next'
-import { englishError, englishFields, englishLevels, englishScope, wordOrigins, wordUrl, type EnglishWord, type EnglishPage, type Definition } from '~/utils/english'
+import { ENGLISH_DEFAULT_SCOPE, englishError, englishFields, englishLevels, englishScope, englishScopes, searchHitName, wordOrigins, wordUrl, type EnglishScope, type EnglishWord, type EnglishPage, type Definition } from '~/utils/english'
 
 useHead({ title: '单词学习 · 英语树 · 博观' })
 useResponseHeader('Cache-Control').value = 'private, no-store'
@@ -15,6 +15,7 @@ const scope = computed(() => englishScope(tree.value,
   route.query.branch === undefined ? undefined : Number(route.query.branch)))
 const title = computed(() => scope.value.branch?.name || scope.value.trunk?.name || '所有单词')
 const query = ref(String(route.query.q || ''))
+const searchScope = ref<EnglishScope>(ENGLISH_DEFAULT_SCOPE)
 const filter = ref<number | undefined>()
 const results = ref<EnglishPage>()
 const pageSize = 12
@@ -47,7 +48,7 @@ async function load(page = 1, offset = 0, scroll = false) {
   try {
     const data = await api.words({
       trunkId: scope.value.trunk?.id, branchId: scope.value.branch?.id,
-      q: String(route.query.q || '').trim(), page, size: pageSize,
+      q: String(route.query.q || '').trim(), page, size: pageSize, scope: searchScope.value,
       level: auth.isSuper ? filter.value : undefined
     })
     if (serial !== request) return
@@ -185,6 +186,9 @@ onBeforeUnmount(() => {
           <input v-model="query" aria-label="检索当前词库" placeholder="搜索单词、中文或例句" maxlength="100" type="search" @search="!query && search()" />
           <button type="submit">搜索</button>
         </form>
+        <select v-model="searchScope" aria-label="检索范围" title="检索范围" @change="load()">
+          <option v-for="s in englishScopes" :key="s.value" :value="s.value">{{ s.name }}</option>
+        </select>
         <select v-if="mounted && auth.isSuper" v-model="filter" aria-label="按我的熟练度筛选" title="按我的熟练度筛选">
           <option :value="undefined">全部熟练度</option>
           <option v-for="(name, i) in englishLevels" :key="name" :value="i">{{ name }}</option>
@@ -207,7 +211,11 @@ onBeforeUnmount(() => {
       </div>
       <div v-else-if="busy || !mounted" class="sheet centered" role="status">正在加载单词…</div>
       <div v-else-if="!results?.total" class="sheet centered">
-        <template v-if="route.query.q || filter !== undefined">没有符合条件的单词 <button @click="filter = undefined; search(true)">清除筛选</button></template>
+        <template v-if="route.query.q || filter !== undefined">
+          没有符合条件的单词
+          <button v-if="route.query.q && searchScope !== 'all'" @click="searchScope = 'all'; load()">改为搜索全部范围</button>
+          <button @click="filter = undefined; searchScope = 'all'; search(true)">清除筛选</button>
+        </template>
         <template v-else>这个词库还没有单词 <NuxtLink v-if="auth.isAdmin" to="/admin/english">管理词库</NuxtLink></template>
       </div>
       <template v-else-if="tree">
@@ -224,6 +232,12 @@ onBeforeUnmount(() => {
               </div>
               <span v-if="focused" aria-live="polite">{{ position }} / {{ results.total }}</span>
               <span v-else-if="auth.isLoggedIn" class="state">{{ englishLevels[word.level] }}</span>
+            </div>
+            <div v-if="word.hits?.length" class="hits" aria-label="检索命中位置">
+              <span v-for="hit in word.hits" :key="hit.field" class="hit">
+                <b>{{ searchHitName(hit.field) }}</b>
+                <span v-if="hit.text && shown(word.id, hit.field)" class="hit-text">{{ hit.text }}</span>
+              </span>
             </div>
             <dl>
               <template v-for="field in fields" :key="field.key">
@@ -303,6 +317,10 @@ h1 small { color:var(--muted);font:14px system-ui;white-space:nowrap }
 .sound h2 { font:600 clamp(27px,3vw,38px)/1.15 Georgia,serif;letter-spacing:-.02em;min-width:0 }
 .focused h2 { font-size:clamp(32px,4.4vw,56px) }
 .listen { width:38px;height:38px;border-radius:50%;flex-shrink:0 }
+.hit { display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px;max-width:100%;padding:3px 8px;border-radius:7px;background:var(--soft);font-size:12px;line-height:1.45;color:var(--muted) }
+.hits { display:flex;flex-wrap:wrap;gap:5px 8px }
+.hit b { color:var(--accent);font-weight:600;white-space:nowrap }
+.hit-text { min-width:0 }
 dl { display:grid;grid-template-columns:4.3rem minmax(0,1fr);row-gap:7px;line-height:1.65 }
 dt { font-size:13px;align-self:baseline;color:var(--muted);padding-top:3px }
 dd { font-size:15px;white-space:pre-line }
