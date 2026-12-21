@@ -39,6 +39,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/tag/**").permitAll()
                 .requestMatchers("/api/english/admin/**").hasRole("admin")
                 .requestMatchers(HttpMethod.GET, "/api/english/tree", "/api/english/words").permitAll()
+                // 实时在线人数：打开任意页面就带访客标识打心跳，未登录访客也要能记
+                .requestMatchers(HttpMethod.GET, "/api/presence/online").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/presence/ping").permitAll()
                 // 系列页（/series/<slug>）是公开页面，访客未登录也要能读
                 .requestMatchers(HttpMethod.GET, "/api/series/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/comment/**").permitAll()

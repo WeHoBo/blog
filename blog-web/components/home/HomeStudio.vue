@@ -45,6 +45,9 @@
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </a>
             <NuxtLink class="st-btn st-btn--line" to="/about">关于我</NuxtLink>
+            <span class="st-live" :class="{ 'is-ready': live }" title="实时在线人数，约 30 秒刷新">
+              <i aria-hidden="true"></i>{{ live ? online + ' 人在线' : '在线人数' }}
+            </span>
           </div>
         </div>
       </section>
@@ -391,6 +394,12 @@ const props = defineProps<{
 const loading = computed(() => props.feed.pending && !props.feed.records.length)
 const error = computed(() => props.feed.error)
 const { get } = useApi()
+/* 实时在线人数：心跳由 plugins/presence.client.ts 统一启动，这里只读共享状态。
+   挂载前一律显示占位文案——心跳可能比水合先回来，直接渲染数字会造成 hydration mismatch。 */
+const { online, ready } = usePresence()
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
+const live = computed(() => mounted.value && ready.value)
 
 /* 横幅底图与全站壁纸同一套状态：来源（跟随皮肤/站长图/隐藏）、模式、波浪开关 */
 const { current: currentSkin } = useSkin()
@@ -871,6 +880,38 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
 .st-btn--line:hover { background: #fff; transform: translateY(-1px); }
 .dark .st-btn--line { background: rgb(255 255 255 / .08); color: #e2e8f0; border-color: rgb(255 255 255 / .16); }
 .st-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* 实时在线人数（2026-12-21）：和「关于我」同款胶囊，只读不可点 */
+.st-live {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .52rem 1.1rem;
+  border-radius: 999px;
+  font-size: .84rem;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: #14233a;
+  background: rgb(255 255 255 / .68);
+  border: 1px solid rgb(255 255 255 / .9);
+  cursor: default;
+  user-select: none;
+}
+.dark .st-live { background: rgb(255 255 255 / .08); color: #e2e8f0; border-color: rgb(255 255 255 / .16); }
+.st-live i {
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgb(34 197 94 / .5);
+  animation: st-live-pulse 2.4s ease-out infinite;
+}
+.st-live:not(.is-ready) i { background: #94a3b8; animation: none; }
+@keyframes st-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(34 197 94 / .5); }
+  70% { box-shadow: 0 0 0 .35rem rgb(34 197 94 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0); }
+}
 
 /* ============ 五格统计 ============ */
 .st-stats {
@@ -1490,6 +1531,7 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
 @media (prefers-reduced-motion: reduce) {
   .st-skel-row, .st-skel-card { animation: none; }
   .st-card, .st-btn, .st-promo, .st-card__cover img { transition: none; }
+  .st-live i { animation: none; }
   .st-loop__track.is-anim { transition: none; }
 }
 

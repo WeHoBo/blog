@@ -105,6 +105,9 @@ const DEFAULT_FILES = [
   'pages/english/words.vue',
   'pages/admin/english.vue',
   'utils/english.ts',
+  // 实时在线人数（2026-12-21）
+  'composables/usePresence.ts',
+  'plugins/presence.client.ts',
 ]
 
 const files = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_FILES

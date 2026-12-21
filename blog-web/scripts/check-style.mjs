@@ -407,6 +407,35 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   }
 })
 
+check('实时在线人数（2026-12-21）：首页「关于我」右边 + 任意页面心跳 + 匿名可调', () => {
+  const home = norm(read('components/home/HomeStudio.vue'))
+  must(home, '关于我</NuxtLink>', '关于我按钮还在')
+  must(home, 'class="st-live"', '横幅上有在线人数胶囊')
+  if (home.indexOf('关于我</NuxtLink>') > home.indexOf('class="st-live"')) throw new Error('在线人数必须排在「关于我」右边')
+  must(home, "online + ' 人在线'", '显示在线人数')
+  must(home, 'const { online, ready } = usePresence()', '读共享状态，不自己发请求')
+  must(home, 'const live = computed(() => mounted.value && ready.value)', '挂载前只显示占位，避免心跳先回来造成 hydration mismatch')
+  must(home, '.st-live i { animation: none; }', '减少动态偏好下停掉呼吸点')
+
+  const presence = norm(read('composables/usePresence.ts'))
+  must(presence, 'HEARTBEAT_MS = 30_000', '每 30 秒一次心跳（后端窗口 90 秒）')
+  must(presence, "'/presence/ping'", '心跳接口')
+  must(presence, 'localStorage', '访客标识存本地')
+  must(presence, "document.visibilityState === 'visible'", '切回前台补一次心跳')
+  must(norm(read('plugins/presence.client.ts')), 'usePresence().start()', '任意页面打开就启动心跳（客户端插件）')
+
+  // 后端约定：匿名可调 + 禁止缓存。服务器仓库没有后端源码，Java 断言仅在文件存在时执行
+  const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/presence/PresenceController.java'
+  if (existsSync(resolve(ROOT, ctlPath))) {
+    const ctl = norm(read(ctlPath))
+    must(ctl, '@RequestMapping("/api/presence")', '接口前缀')
+    must(ctl, 'Cache-Control", "no-store"', '在线人数禁止缓存')
+    const sec = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/config/SecurityConfig.java'))
+    must(sec, '.requestMatchers(HttpMethod.POST, "/api/presence/ping").permitAll()', '心跳匿名可调（打开网页就记）')
+    must(sec, '.requestMatchers(HttpMethod.GET, "/api/presence/online").permitAll()', '查询在线人数匿名可调')
+  }
+})
+
 check('玻璃胶囊：半透明玻璃 + 渐变描边细高光 + 深色分支', () => {
   must(css, '.nav-pill {')
   must(css, 'linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .18)) border-box')
