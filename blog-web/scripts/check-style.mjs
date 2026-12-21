@@ -500,6 +500,12 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(relatedSql, 'CREATE TABLE IF NOT EXISTS english_word_related', '家族词汇关联表独立于家族/枝干')
   must(relatedSql, 'REFERENCES english_word(id) ON DELETE CASCADE', '删单词自动解除家族词汇关联')
   must(relatedSql, 'UNIQUE KEY uk_word_related (word_id, related_id)', '同一单词下家族词汇不重复')
+  const seedSql = read('../blog-server/sql/english-related-seed.sql')
+  must(seedSql, 'INSERT IGNORE INTO english_word_related (word_id, related_id)', '家族词汇预置数据只补缺失关联')
+  must(seedSql, 'a.id <> b.id', '每个词只挂同族其余单词，不含自身')
+  must(seedSql, 'ORDER BY FIELD(', '按词族清单顺序写入，展示顺序稳定')
+  const seedGroups = (seedSql.match(/^INSERT IGNORE INTO english_word_related/gm) || []).length
+  if (seedGroups !== 633) throw new Error('词族预置 SQL 应含 633 组，当前 ' + seedGroups)
   must(norm(read('public/english-sample.csv')), '例句翻译,家族', '示例 CSV 含第 7 列家族')
   const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java'
   if (existsSync(resolve(ROOT, ctlPath))) {
