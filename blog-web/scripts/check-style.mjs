@@ -388,11 +388,17 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(admin, 'api.members(', '枝干成员：复制 / 移出（不删原词）')
   must(admin, "remove('branches', b.id, b.name)", '每个枝干胶囊上都能直接删除（不必先选中）')
   must(admin, '新增枝干', '枝干可自定义命名')
+  must(admin, '清空所有词汇', '超管可清空全部词库')
+  must(admin, 'api.clear()', '清空走后端接口，不直接改库')
+  must(admin, 'auth.isSuper', '清空按钮只给超管')
+  must(admin, '主干和枝干会保留', '确认文案说清楚清空范围')
+  must(admin, '不可撤销', '确认文案提示不可撤销')
   must(admin, '导入词库', 'CSV / Excel 批量导入')
   must(admin, 'saving', '写操作防重复提交')
 
   const util = norm(read('utils/english.ts'))
   must(util, "['尚未学习', '不认识', '模糊', '认识', '熟练', '已掌握']", '熟练度档位：不认识 / 模糊 / 认识 / 熟练 / 已掌握')
+  must(norm(read('composables/useEnglish.ts')), "admin + 'vocabulary/clear'", '清空接口走统一封装')
 
   // 后端约定：倒排索引表 + 超管专属筛选 + 管理端权限
   // SQL 补丁会随包发到服务器（仓库里有 blog-server/sql）；Java 源码只在本地仓库有，
@@ -407,6 +413,10 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
     const ctl = norm(read(ctlPath))
     must(ctl, "@PreAuthorize(\"#query.level() == null or hasRole('super')\")", '按熟练度筛选仅超管可用（方法级）')
     must(ctl, '@PreAuthorize("hasRole(\'admin\')")', '词库写接口全部要求管理员')
+    must(ctl, '@PostMapping("/admin/vocabulary/clear")', '清空接口独立路径，不与 /words/{id} 冲突')
+    must(ctl, '@PreAuthorize("hasRole(\'super\')")', '清空全部词汇仅超管可用')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/service/OperationLogService.java')),
+      'EnglishController.clearWords', '清空词库要进操作日志')
     const sec = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/config/SecurityConfig.java'))
     must(sec, '.requestMatchers("/api/english/admin/**").hasRole("admin")', '英语树管理接口 URL 层也要 admin')
     const lib = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishLibrary.java'))

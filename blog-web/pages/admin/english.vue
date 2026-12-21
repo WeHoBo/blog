@@ -134,6 +134,14 @@ async function submit() {
   await mutate(() => api.save('words',editing.value,{ content: draft.value, trunkIds:sources.value, branchIds }),
     editing.value ? '单词已更新，所有分组同步生效' : '单词已添加')
 }
+async function clearAll() {
+  if (!tree.value?.total || saving.value) return
+  const ok = await confirmDialog(
+    `将删除全部 ${tree.value.total} 个单词，以及所有用户的学习进度、主干/枝干归属和检索索引。主干和枝干会保留，此操作不可撤销。`,
+    '清空所有词汇？', true)
+  if (!ok) return
+  await mutate(() => api.clear(), '已清空所有词汇，可重新导入')
+}
 async function remove(kind: 'branches'|'words',id: number,label: string) {
   const message = kind === 'branches' ? '只解除这个枝干的分组关系，单词和个人进度都会保留。'
     : '将从所有主干和枝干中删除这个单词，同时删除所有用户对此词的学习进度。'
@@ -154,6 +162,9 @@ function batch(remove = false) {
     <AdminPageHeader>
       <NuxtLink to="/english" class="action">查看英语树 <ArrowUpRight :size="15" /></NuxtLink>
       <button class="action" :disabled="!tree || saving" @click="openDialog('import')"><FileUp :size="16" />导入词库</button>
+      <button v-if="auth.isSuper" class="action danger" :disabled="!tree?.total || saving" @click="clearAll">
+        <Trash2 :size="16" />清空所有词汇
+      </button>
       <button class="action primary" :disabled="!tree || saving" @click="openDialog('word')"><Plus :size="16" />新建单词</button>
     </AdminPageHeader>
 
@@ -312,6 +323,7 @@ button[aria-pressed=true] { color:var(--tone);border-color:currentColor;backgrou
 .branch-tools a { margin-right:auto }
 .danger { color:#c24141 }
 .dark .danger { color:#fda4af }
+.action.danger { border-color:color-mix(in srgb,#c24141 35%,var(--edge)) }
 input,select,textarea { min-width:0;max-width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--edge);padding:8px 10px;border-radius:8px;font:inherit }
 input[type=checkbox] { height:16px;width:16px;accent-color:var(--tone);cursor:pointer;flex:none }
 .search input { flex:1;min-width:min(240px,100%) }

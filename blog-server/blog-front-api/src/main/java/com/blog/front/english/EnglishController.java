@@ -89,6 +89,13 @@ public class EnglishController {
         return Result.ok();
     }
 
+    /** 清空所有词汇：只超管可用。外键级联清掉进度/归属/索引，主干与枝干保留。 */
+    @PostMapping("/admin/vocabulary/clear")
+    @PreAuthorize("hasRole('super')")
+    public Result<Integer> clearWords() {
+        return Result.ok(editor.clearWords());
+    }
+
     @PostMapping("/admin/import")
     @PreAuthorize("hasRole('admin')")
     public Result<ImportResult> upload(@RequestParam MultipartFile file, @RequestParam int trunkId,

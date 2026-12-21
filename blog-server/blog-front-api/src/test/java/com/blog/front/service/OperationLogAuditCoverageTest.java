@@ -81,6 +81,7 @@ class OperationLogAuditCoverageTest {
                 "EnglishController.editWord",
                 "EnglishController.deleteWord",
                 "EnglishController.upload",
+                "EnglishController.clearWords",
         };
         for (String sig : required) {
             assertTrue(p.contains(sig), "切点缺少: " + sig);
@@ -174,7 +175,8 @@ class OperationLogAuditCoverageTest {
         assertEquals("修改英语单词", service.actionOf("EnglishController", "editWord", "english", true));
         assertEquals("删除英语单词", service.actionOf("EnglishController", "deleteWord", "english", true));
         assertEquals("导入英语词库", service.actionOf("EnglishController", "upload", "english", true));
-        assertEquals("english", service.targetTypeOf("EnglishController", "deleteWord"));
+        assertEquals("清空英语词库", service.actionOf("EnglishController", "clearWords", "english", true));
+        assertEquals("english", service.targetTypeOf("EnglishController", "clearWords"));
         // 同名 create/update 不能串到文章上
         assertEquals("新增文章", service.actionOf("ArticleController", "create", "article", true));
     }

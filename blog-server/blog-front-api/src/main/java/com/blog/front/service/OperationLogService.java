@@ -159,7 +159,8 @@ public class OperationLogService {
             "execution(* com.blog.front.english.EnglishController.createWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.editWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.deleteWord(..)) || " +
-            "execution(* com.blog.front.english.EnglishController.upload(..))")
+            "execution(* com.blog.front.english.EnglishController.upload(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.clearWords(..))")
     public void writeOperations() {
     }
 
@@ -320,6 +321,7 @@ public class OperationLogService {
             case "EnglishController#editWord" -> "修改英语单词";
             case "EnglishController#deleteWord" -> "删除英语单词";
             case "EnglishController#upload" -> "导入英语词库";
+            case "EnglishController#clearWords" -> "清空英语词库";
             default -> {
                 // 新增切点但忘了写动作名时，至少落到可读的通用名，不绝写错类
                 if ("CommentAdminController".equals(declaring) && "handleReport".equals(method)) {

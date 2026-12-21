@@ -105,6 +105,7 @@ const DEFAULT_FILES = [
   'pages/english/words.vue',
   'pages/admin/english.vue',
   'utils/english.ts',
+  'composables/useEnglish.ts',
   // 实时在线人数（2026-12-21）
   'composables/usePresence.ts',
   'plugins/presence.client.ts',

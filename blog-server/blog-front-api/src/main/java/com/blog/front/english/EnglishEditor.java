@@ -141,6 +141,11 @@ public class EnglishEditor {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单词已不存在");
     }
 
+    /** 清空全部单词。外键级联会同步清掉进度、主干/枝干归属与检索索引；主干和枝干结构保留。 */
+    public int clearWords() {
+        return jdbc.update("DELETE FROM english_word");
+    }
+
     public void progress(long userId, long wordId, Integer level) {
         if (level == null || level < 1 || level > 5) throw invalid("请选择有效的熟练度");
         if (jdbc.queryForList("SELECT id FROM english_word WHERE id=? FOR SHARE", Long.class, wordId).isEmpty())
