@@ -220,7 +220,7 @@ public class OperationLogService {
         String declaring = pjp.getSignature().getDeclaringType().getSimpleName();
 
         String targetType = targetTypeOf(declaring, method);
-        String action = actionOf(declaring, method, targetType, success);
+        String action = actionOf(declaring, method, targetType, success, pjp.getArgs());
         Long targetId = targetIdOf(result, pjp.getArgs());
 
         OperationLog row = base(action, targetType, currentUserId());
@@ -247,6 +247,15 @@ public class OperationLogService {
     }
 
     String actionOf(String declaring, String method, String targetType, boolean success) {
+        return actionOf(declaring, method, targetType, success, null);
+    }
+
+    String actionOf(String declaring, String method, String targetType, boolean success, Object[] args) {
+        // 英语树导入接口同时承担“预览”和“确认导入”：预览不写库，不能记成导入成功。
+        if ("EnglishController".equals(declaring) && "upload".equals(method)
+                && args != null && args.length > 3 && Boolean.TRUE.equals(args[3])) {
+            return success ? "预览英语词库" : "预览英语词库（失败）";
+        }
         // 先按「类名#方法名」精确匹配：不同控制器的同名方法（save / delete / update）动作完全不同，
         // 只按方法名猜会把「删除申请题目」写成「删除文章」——错的审计比没有审计更危险。
         String action = switch (declaring + "#" + method) {

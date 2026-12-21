@@ -57,7 +57,7 @@ function onClick() {
 
 <style scoped>
 .leaf-cluster {
-  position: absolute; z-index: 2; display: block;
+  position: absolute; z-index: 2; display: block; pointer-events: auto;
   width: 40px; height: 35px; padding: 0; border: 0; background: none; cursor: pointer;
   transform: translate(-50%, -50%) rotate(var(--cluster-rot));
   color: #17694a;

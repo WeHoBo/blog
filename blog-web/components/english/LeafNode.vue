@@ -66,7 +66,7 @@ function onClick(event: MouseEvent) {
 
 <style scoped>
 .leaf {
-  position: absolute; z-index: 2; display: block;
+  position: absolute; z-index: 2; display: block; pointer-events: auto;
   width: var(--leaf-size); height: var(--leaf-size);
   transform: translate(-50%, -50%) rotate(var(--leaf-rot));
   color: var(--leaf-tone, #2e8b57);

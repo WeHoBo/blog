@@ -175,6 +175,12 @@ class OperationLogAuditCoverageTest {
         assertEquals("修改英语单词", service.actionOf("EnglishController", "editWord", "english", true));
         assertEquals("删除英语单词", service.actionOf("EnglishController", "deleteWord", "english", true));
         assertEquals("导入英语词库", service.actionOf("EnglishController", "upload", "english", true));
+        assertEquals("预览英语词库", service.actionOf("EnglishController", "upload", "english", true,
+                new Object[]{null, 1, null, true}));
+        assertEquals("预览英语词库（失败）", service.actionOf("EnglishController", "upload", "english", false,
+                new Object[]{null, 1, null, true}));
+        assertEquals("导入英语词库", service.actionOf("EnglishController", "upload", "english", true,
+                new Object[]{null, 1, null, false}));
         assertEquals("清空英语词库", service.actionOf("EnglishController", "clearWords", "english", true));
         assertEquals("english", service.targetTypeOf("EnglishController", "clearWords"));
         // 同名 create/update 不能串到文章上

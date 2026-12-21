@@ -10,6 +10,9 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.concurrent.locks.ReentrantLock;
 
 import static com.blog.front.english.EnglishModel.*;
 
@@ -19,6 +22,8 @@ import static com.blog.front.english.EnglishModel.*;
 public class EnglishController {
     private final EnglishLibrary library;
     private final EnglishEditor editor;
+    /** 同一时间只允许一个导入/预览任务：并发请求立即 409，而不是等 50 秒 InnoDB 锁超时。 */
+    private final ReentrantLock importLock = new ReentrantLock();
 
     @GetMapping("/tree")
     public Result<Tree> tree(@AuthenticationPrincipal Long userId) {
@@ -100,7 +105,15 @@ public class EnglishController {
     @PreAuthorize("hasRole('admin')")
     public Result<ImportResult> upload(@RequestParam MultipartFile file, @RequestParam int trunkId,
             @RequestParam(required = false) Long branchId, @RequestParam(defaultValue = "true") boolean preview) {
-        return Result.ok(editor.importWords(EnglishImport.parse(file), trunkId, branchId, preview));
+        // 锁放在 Controller：editor.importWords 返回时事务已提交，再释放锁，避免“锁放了但事务没提交”的窗口
+        if (!importLock.tryLock()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "词库正在导入中，请稍候再试");
+        }
+        try {
+            return Result.ok(editor.importWords(EnglishImport.parse(file), trunkId, branchId, preview));
+        } finally {
+            importLock.unlock();
+        }
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)

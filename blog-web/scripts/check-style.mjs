@@ -414,6 +414,8 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(leafNode, '@focus="onFocus"', '键盘 Tab 聚焦也能显示叶片名称')
   must(leafNode, "pointer === 'touch'", '移动端首触显示信息、再触进入词库')
   must(leafNode, 'leaf-blade', '叶片是 SVG 路径而非普通按钮')
+  must(leafNode, 'pointer-events: auto', '叶片层 pointer-events:none 会继承，叶片必须显式恢复 auto')
+  must(norm(read('components/english/LeafCluster.vue')), 'pointer-events: auto', '叶簇同样要恢复 pointer-events: auto')
   const leafTip = norm(read('components/english/LeafTooltip.vue'))
   must(leafTip, 'anchorX', '提示框按叶片位置自动选择上下方向并夹在视口内')
   must(leafTip, 'Teleport', '提示框挂到 body，不被树图 overflow 裁切')
