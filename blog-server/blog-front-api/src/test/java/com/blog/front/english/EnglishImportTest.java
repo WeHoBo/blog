@@ -21,13 +21,27 @@ class EnglishImportTest {
         var rows = EnglishImport.parse(csv("\uFEFF单词,音标,词性,译文,例句,例句翻译\r\n"
                 + " go ,/ɡəʊ/,v.,前往,\"Go now, Tom.\",出发吧。"));
         assertEquals(1, rows.size());
-        assertEquals("Go now, Tom.", rows.get(0).example());
-        Set<String> index = EnglishTerms.index(rows.get(0));
+        var def = rows.get(0).word();
+        assertNull(rows.get(0).family());
+        assertEquals("Go now, Tom.", def.example());
+        Set<String> index = EnglishTerms.index(def);
         for (var q : List.of("GO", "Go tom", "前", "前往", "出发吧")) {
             assertTrue(index.containsAll(EnglishTerms.search(q)), q);
         }
         assertFalse(index.containsAll(EnglishTerms.search("出往")));
         assertThrows(ResponseStatusException.class, () -> EnglishTerms.search("%%%"));
+    }
+
+    @Test void seventhColumnMapsFamilyAndOptionalHeader() {
+        var rows = EnglishImport.parse(csv("\uFEFF单词,音标,词性,译文,例句,例句翻译,家族\r\n"
+                + "succeed,/səkˈsiːd/,vi.,成功,He succeeded at last.,他终于成功了。,succeed\r\n"
+                + "success,/səkˈses/,n.,成功,The exam was a success.,考试很成功。,success 家族\r\n"
+                + "solo,/ˈsəʊləʊ/,adj.,独自的,He sang solo.,他独唱。,   \r\n"));
+        assertEquals(3, rows.size());
+        assertEquals("succeed 家族", rows.get(0).family());
+        assertEquals("success 家族", rows.get(1).family());
+        assertNull(rows.get(2).family());
+        assertEquals("succeed", rows.get(0).word().spelling());
     }
 
     @Test void xlsxAndCsvShareValidation() throws Exception {

@@ -251,6 +251,17 @@ onBeforeUnmount(() => {
               </template>
             </dl>
             <button v-if="focused && englishFields.some(f => word.content[f.key] && !shown(word.id, f.key))" class="reveal" @click="reveal(word)"><Eye :size="16" />揭晓本词</button>
+            <div v-if="word.family" class="family" aria-label="家族词汇">
+              <h3>{{ word.family }}<small>（{{ word.familyWords?.length || 0 }} 个）</small></h3>
+              <ul class="family-list">
+                <li v-for="member in word.familyWords || []" :key="member.id" :class="{ current: member.id === word.id }">
+                  <strong lang="en">{{ member.spelling }}</strong>
+                  <span v-if="member.phonetic" class="f-phonetic">{{ member.phonetic }}</span>
+                  <span v-if="member.pos" class="f-pos">{{ member.pos }}</span>
+                  <span class="f-meaning">{{ member.meaning }}</span>
+                </li>
+              </ul>
+            </div>
             <div class="origins" aria-label="单词来源和枝干">
               <div v-for="origin in wordOrigins(tree, word)" :key="origin.id">
                 <NuxtLink :to="wordUrl(origin.id)" class="origin" :class="{ active: scope.trunk?.id === origin.id }">{{ origin.name }}</NuxtLink>
@@ -329,6 +340,16 @@ dd.phonetic,.example { font:17px/1.55 Georgia,"Times New Roman",serif }
 .meaning { font-weight:600 }
 .hidden-field { font-size:12px;padding:6px 12px;border-radius:8px;min-height:32px }
 .reveal { align-self:center }
+.family { padding-top:12px;border-top:1px solid var(--line) }
+.family h3 { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px;font:600 14px system-ui;color:var(--ink) }
+.family h3 small { color:var(--muted);font:12px system-ui }
+.family-list { display:grid;gap:6px;margin-top:8px;list-style:none;padding:0 }
+.family-list li { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;font-size:13px;line-height:1.6;color:var(--muted) }
+.family-list strong { font:600 15px Georgia,serif;color:var(--ink) }
+.family-list .current strong { color:var(--accent) }
+.family-list .f-phonetic { font-family:Georgia,"Times New Roman",serif }
+.family-list .f-pos { color:var(--accent) }
+.family-list .f-meaning { min-width:0;color:var(--ink) }
 .origins { display:grid;gap:6px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line);justify-items:start }
 .origins div { flex-wrap:wrap;gap:5px;max-width:100% }
 .origins a { padding:4px 9px;font-size:12px;border-radius:7px }

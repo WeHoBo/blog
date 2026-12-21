@@ -28,6 +28,13 @@ export interface EnglishSearchHit {
   /** 例句 / 例句翻译命中时的上下文片段；单词与译文命中为 null */
   text?: string | null
 }
+export interface FamilyWord {
+  id: number
+  spelling: string
+  phonetic: string
+  pos: string
+  meaning: string
+}
 export interface EnglishWord {
   id: number
   content: Definition
@@ -35,6 +42,10 @@ export interface EnglishWord {
   branchIds: number[]
   level: number
   hits?: EnglishSearchHit[]
+  /** 所属家族名称（已含「家族」后缀，如 succeed 家族）；无家族为 null */
+  family?: string | null
+  /** 同家族的全部单词（含当前词），按录入顺序 */
+  familyWords?: FamilyWord[]
 }
 export interface EnglishPage { items: EnglishWord[], total: number, page: number, size: number }
 export interface EnglishQuery { trunkId?: number, branchId?: number, q?: string, page?: number, size?: number, level?: number, scope?: EnglishScope }

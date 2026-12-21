@@ -26,6 +26,7 @@ const modal = ref<HTMLDialogElement>()
 const mode = ref<'word'|'branch'|'import'>('word')
 const editing = ref<number>()
 const name = ref('')
+const family = ref('')
 const draft = ref<Definition>(emptyWord())
 const sources = ref<number[]>([])
 const branches = ref<number[]>([])
@@ -77,6 +78,7 @@ function search() {
 function openDialog(kind: typeof mode.value, word?: EnglishWord, b?: EnglishBranch) {
   mode.value = kind
   name.value = b?.name || ''
+  family.value = word?.family || ''
   editing.value = word?.id ?? b?.id
   draft.value = word ? { ...word.content } : emptyWord()
   sources.value = word ? [...word.trunkIds] : [trunk.value]
@@ -132,7 +134,7 @@ async function submit() {
   if (!sources.value.length) { dialogError.value = '请至少选择一个来源主干'; return }
   const branchIds = tree.value!.trunks.filter(t => sources.value.includes(t.id))
     .flatMap(t => t.branches).filter(b => branches.value.includes(b.id)).map(b => b.id)
-  await mutate(() => api.save('words',editing.value,{ content: draft.value, trunkIds:sources.value, branchIds }),
+  await mutate(() => api.save('words',editing.value,{ content: draft.value, trunkIds:sources.value, branchIds, family: family.value }),
     editing.value ? '单词已更新，所有分组同步生效' : '单词已添加')
 }
 async function clearAll() {
@@ -240,6 +242,7 @@ function batch(remove = false) {
             <p v-for="origin in wordOrigins(tree, w)" :key="origin.id">
               <b>{{ origin.name }}</b><span v-if="origin.branches.length"> → {{ origin.branches.map(b=>b.name).join('、') }}</span>
             </p>
+            <p v-if="w.family" class="family-tag"><b>家族</b><span> → {{ w.family }}</span></p>
           </div>
           <div class="row-tools">
             <button :disabled="saving" :aria-label="'编辑 ' + w.content.spelling" @click="openDialog('word',w)"><Pencil :size="16" /></button>
@@ -271,6 +274,10 @@ function batch(remove = false) {
                 <input v-else v-model="draft[f.key]" required :maxlength="f.limit" />
               </label>
             </div>
+            <label class="entry">家族词汇（可选）
+              <input v-model="family" maxlength="48" placeholder="例如：succeed 家族（只写 succeed 也会自动补「家族」）" />
+            </label>
+            <p v-if="editing || family" class="help">同一家族的单词会在单词页的「家族词汇」区块一起展示；留空表示不属于任何家族。</p>
             <h3>来源主干和枝干</h3>
             <div v-for="t in tree?.trunks" :key="t.id" class="origins">
               <label><input v-model="sources" type="checkbox" :value="t.id" />{{ t.name }}</label>
@@ -282,12 +289,12 @@ function batch(remove = false) {
           </template>
           <template v-else>
             <p class="help">支持 UTF-8 CSV 和 Excel（.xlsx）首个工作表。每次最多 10,000 行、5 MB。</p>
-            <p class="help">按顺序填写单词、音标、词性、译文、例句和可选的例句翻译。</p>
+            <p class="help">按顺序填写单词、音标、词性、译文、例句和可选的例句翻译；第 7 列可选填「家族」（如 succeed 或 succeed 家族，自动归一为「succeed 家族」），同一家族会在单词页一起展示。</p>
             <a href="/english-sample.csv" download="英语树导入示例.csv">下载示例模板（20 词）</a>
             <input type="file" aria-label="词库文件" accept=".csv,.xlsx" required @change="selectFile" />
             <div v-if="preview" class="preview">
               <b>共 {{ preview.count }} 行 · 新词 {{ preview.added }} · 已有或重复 {{ preview.duplicates }}</b>
-              <p>已有词只补充分组，保留原释义和个人进度。文件内同词保留第一条。</p>
+              <p>已有词只补充分组与家族，保留原释义和个人进度。文件内同词保留第一条。</p>
               <h3>文件预览（前 {{ preview.preview.length }} 个不同单词）</h3>
               <p v-for="row in preview.preview" :key="row.spelling"><strong>{{ row.spelling }}</strong> {{ row.pos }} {{ row.meaning }}</p>
             </div>

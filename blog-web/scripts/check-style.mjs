@@ -390,6 +390,9 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(words, 'scope: searchScope.value', '单词页检索把范围传给后端')
   must(words, 'searchHitName', '命中来源标签（单词 / 译文 / 例句 / 例句翻译）')
   must(words, 'hit.text', '命中例句时显示上下文片段，解释为何被搜到')
+  must(words, 'word.family', '单词卡片显示所属家族')
+  must(words, 'familyWords', '家族词汇列出同家族全部单词（拼写/音标/词性/释义）')
+  must(words, '{{ word.family }}', '家族标题带「家族（N 个）」')
 
   if (existsSync(resolve(ROOT, 'pages/admin/english.vue'))) {
     throw new Error('pages/admin/english.vue 与 pages/admin/english/ 目录并存会让子路由嵌套，管理页必须用 pages/admin/english/index.vue')
@@ -417,6 +420,9 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(admin, 'scope: searchScope.value', '后台检索把范围传给后端')
   must(admin, 'searchHitName', '后台列表显示命中来源')
   must(admin, 'hit.text', '后台列表显示命中例句片段')
+  must(admin, "family: family.value", '后台新建/编辑单词可设置家族')
+  must(admin, '家族词汇（可选）', '后台对话框有家族输入项')
+  must(admin, '第 7 列可选填「家族」', '导入说明写明第 7 列家族')
 
   const confusable = norm(read('pages/admin/english/confusable.vue'))
   must(confusable, "definePageMeta({ layout: 'admin', middleware: 'admin' })", '防混淆词库是后台页，需管理员中间件')
@@ -477,6 +483,12 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(unitSql, 'CREATE TABLE IF NOT EXISTS english_confusable_member', '单元词库成员表')
   must(unitSql, 'ON DELETE CASCADE', '删单元词库/删单词时靠外键级联，不手动删词')
   must(unitSql, 'REFERENCES english_word(id)', '成员指向英语单词')
+  const familySql = norm(read('../blog-server/sql/english-family.sql'))
+  must(familySql, 'CREATE TABLE IF NOT EXISTS english_family', '家族表独立于主干/枝干')
+  must(familySql, "ADD COLUMN `family_id`", 'english_word 增加 family_id 字段')
+  must(familySql, 'information_schema.COLUMNS', '加列用 information_schema 判断，脚本可重复执行')
+  must(familySql, 'ON DELETE SET NULL', '删除家族只清空单词的家族归属，不删单词')
+  must(norm(read('public/english-sample.csv')), '例句翻译,家族', '示例 CSV 含第 7 列家族')
   const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java'
   if (existsSync(resolve(ROOT, ctlPath))) {
     const ctl = norm(read(ctlPath))
@@ -493,6 +505,14 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
     must(lib, 'EnglishSearch.startsWith(q)', '前缀命中保留，用于排序')
     must(lib, 'EnglishSearch.fields(scope)', '检索按范围收敛到单词 / 译文 / 例句字段')
     must(lib, 'EnglishSearch.hits(definition, searchTokens, scope)', '返回命中来源与例句片段')
+    must(lib, 'LEFT JOIN english_family f', '单词查询带出所属家族')
+    must(lib, 'FamilyWord', '家族词汇按同 family_id 批量返回')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishTerms.java')),
+      'static String family(String raw)', '家族名称归一（自动补「家族」后缀）')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishImport.java')),
+      'cells.size() > 6', '导入读取第 7 列家族')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishEditor.java')),
+      'INSERT IGNORE INTO english_family', '导入/编辑按家族名按需建档')
     const search = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishSearch.java'))
     must(search, 'raw.replace("!", "!!").replace("%", "!%").replace("_", "!_")', 'LIKE 转义顺序：先 ! 再 % _')
     must(search, 'normalizeScope', '检索范围白名单校验（word / text / all，缺省 all）')

@@ -19,3 +19,12 @@ it('searchHitName labels every hit field and falls back safely', () => {
   expect(searchHitName('translation')).toBe('命中例句翻译')
   expect(searchHitName('other')).toBe('命中内容')
 })
+
+it('EnglishWord family fields are optional so older responses stay valid', () => {
+  const word: import('../english').EnglishWord = {
+    id: 1, content: { spelling: 'success', phonetic: '', pos: '', meaning: '', example: '', translation: '' },
+    trunkIds: [1], branchIds: [], level: 0
+  }
+  expect(word.family).toBeUndefined()
+  expect(word.familyWords).toBeUndefined()
+})

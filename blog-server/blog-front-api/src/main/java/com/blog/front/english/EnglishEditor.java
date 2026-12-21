@@ -83,6 +83,7 @@ public class EnglishEditor {
 
     public void saveWord(Long id, WordInput input) {
         Definition definition = validate(input.content());
+        String familyName = family(input.family());
         if (input.trunkIds() == null || input.trunkIds().isEmpty() || input.trunkIds().size() > 3)
             throw invalid("单词至少需要一个来源主干");
         input.trunkIds().forEach(EnglishEditor::requireTrunk);
@@ -99,13 +100,13 @@ public class EnglishEditor {
         try {
             long wordId;
             if (id == null) {
-                wordId = insert(definition);
+                wordId = insert(definition, familyId(familyName));
             } else {
                 wordId = id;
                 lockWords(List.of(id));
-                jdbc.update("UPDATE english_word SET spelling=?,phonetic=?,pos=?,meaning=?,example=?,translation=? WHERE id=?",
+                jdbc.update("UPDATE english_word SET spelling=?,phonetic=?,pos=?,meaning=?,example=?,translation=?,family_id=? WHERE id=?",
                         definition.spelling(), definition.phonetic(), definition.pos(), definition.meaning(),
-                        definition.example(), definition.translation(), id);
+                        definition.example(), definition.translation(), familyId(familyName), id);
                 jdbc.update("DELETE FROM english_term WHERE word_id=?", id);
                 jdbc.update("DELETE FROM english_word_trunk WHERE word_id=?", id);
             }
@@ -118,16 +119,39 @@ public class EnglishEditor {
         }
     }
 
-    private long insert(Definition word) {
+    private long insert(Definition word, Long familyId) {
         var key = new GeneratedKeyHolder();
         var params = new MapSqlParameterSource("spelling", word.spelling()).addValue("phonetic", word.phonetic())
                 .addValue("pos", word.pos()).addValue("meaning", word.meaning())
-                .addValue("example", word.example()).addValue("translation", word.translation());
+                .addValue("example", word.example()).addValue("translation", word.translation())
+                .addValue("familyId", familyId);
         db.update("""
-            INSERT INTO english_word (spelling,phonetic,pos,meaning,example,translation)
-            VALUES (:spelling,:phonetic,:pos,:meaning,:example,:translation)
+            INSERT INTO english_word (spelling,phonetic,pos,meaning,example,translation,family_id)
+            VALUES (:spelling,:phonetic,:pos,:meaning,:example,:translation,:familyId)
             """, params, key, new String[]{"id"});
         return Objects.requireNonNull(key.getKey()).longValue();
+    }
+
+    /** 家族名称按需创建（同名唯一，写入用 INSERT IGNORE 防并发重名）。 */
+    private Map<String, Long> ensureFamilies(Collection<String> names) {
+        if (names == null || names.isEmpty()) return Map.of();
+        List<String> list = new ArrayList<>(new LinkedHashSet<>(names));
+        Map<String, Long> ids = new HashMap<>();
+        for (int i = 0; i < list.size(); i += 200) {
+            List<String> chunk = list.subList(i, Math.min(i + 200, list.size()));
+            jdbc.batchUpdate("INSERT IGNORE INTO english_family (name) VALUES (?)",
+                    chunk.stream().map(name -> new Object[]{name}).toList());
+            db.query("SELECT id, name FROM english_family WHERE name IN (:names)", Map.of("names", chunk),
+                    rs -> { ids.put(rs.getString(2), rs.getLong(1)); });
+        }
+        return ids;
+    }
+
+    private Long familyId(String familyName) {
+        if (familyName == null) return null;
+        Long id = ensureFamilies(List.of(familyName)).get(familyName);
+        if (id == null) throw invalid("家族保存失败，请重试");
+        return id;
     }
 
     private void indexWords(Map<Long, Definition> words) {
@@ -141,9 +165,11 @@ public class EnglishEditor {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单词已不存在");
     }
 
-    /** 清空全部单词。外键级联会同步清掉进度、主干/枝干归属与检索索引；主干和枝干结构保留。 */
+    /** 清空全部单词。外键级联会同步清掉进度、主干/枝干/家族归属与检索索引；主干和枝干结构保留。 */
     public int clearWords() {
-        return jdbc.update("DELETE FROM english_word");
+        int removed = jdbc.update("DELETE FROM english_word");
+        jdbc.update("DELETE FROM english_family");
+        return removed;
     }
 
     public void progress(long userId, long wordId, Integer level) {
@@ -156,34 +182,52 @@ public class EnglishEditor {
             """, userId, wordId, level, level);
     }
 
-    /** 先预览，再用同一文件确认。已存在的词保留原释义与进度，只补归属。 */
-    public ImportResult importWords(List<Definition> rows, int trunk, Long branch, boolean preview) {
+    /** 先预览，再用同一文件确认。已存在的词保留原释义与进度，只补归属（主干/枝干）和 CSV 第 7 列家族。 */
+    public ImportResult importWords(List<ImportRow> rows, int trunk, Long branch, boolean preview) {
         requireTrunk(trunk);
         if (branch != null && lockBranch(branch) != trunk) throw invalid("导入枝干不属于所选主干");
-        Map<String, Definition> unique = new LinkedHashMap<>();
-        for (Definition row : rows) unique.putIfAbsent(row.spelling().toLowerCase(Locale.ROOT), row);
+        Map<String, ImportRow> unique = new LinkedHashMap<>();
+        for (ImportRow row : rows) unique.putIfAbsent(row.word().spelling().toLowerCase(Locale.ROOT), row);
+        List<ImportRow> words = new ArrayList<>(unique.values());
+        Map<String, Long> familyIds = Map.of();
+        if (!preview) {
+            Set<String> names = new LinkedHashSet<>();
+            for (ImportRow row : words) if (row.family() != null) names.add(row.family());
+            familyIds = ensureFamilies(names);
+        }
         Map<String, Long> existing = new HashMap<>();
+        Map<Long, Long> existingFamilies = new HashMap<>();
         int added = 0;
-        List<Definition> words = new ArrayList<>(unique.values());
         for (int i = 0; i < words.size(); i += 200) {
-            List<Definition> batch = words.subList(i, Math.min(i + 200, words.size()));
-            String lookup = "SELECT id, spelling FROM english_word WHERE spelling IN (:words)";
+            List<ImportRow> batch = words.subList(i, Math.min(i + 200, words.size()));
+            String lookup = "SELECT id, spelling, family_id FROM english_word WHERE spelling IN (:words)";
             db.query(lookup + (preview ? "" : " ORDER BY id FOR UPDATE"),
-                    Map.of("words", batch.stream().map(Definition::spelling).toList()),
-                    rs -> { existing.put(rs.getString(2).toLowerCase(Locale.ROOT), rs.getLong(1)); });
+                    Map.of("words", batch.stream().map(row -> row.word().spelling()).toList()),
+                    rs -> {
+                        long wordId = rs.getLong(1);
+                        existing.put(rs.getString(2).toLowerCase(Locale.ROOT), wordId);
+                        long familyId = rs.getLong(3);
+                        if (!rs.wasNull()) existingFamilies.put(wordId, familyId);
+                    });
             Map<Long, Definition> created = new LinkedHashMap<>();
             List<Object[]> members = new ArrayList<>();
-            for (Definition word : batch) {
+            List<Object[]> familyUpdates = new ArrayList<>();
+            for (ImportRow row : batch) {
+                Definition word = row.word();
                 Long id = existing.get(word.spelling().toLowerCase(Locale.ROOT));
                 if (id == null) added++;
                 if (preview) continue;
+                Long familyId = row.family() == null ? null : familyIds.get(row.family());
                 if (id == null) {
                     try {
-                        id = insert(word);
+                        id = insert(word, familyId);
                     } catch (DuplicateKeyException e) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT, "词库有变化，请重新预览后导入");
                     }
                     created.put(id, word);
+                } else if (familyId != null && !familyId.equals(existingFamilies.get(id))) {
+                    familyUpdates.add(new Object[]{familyId, id});
+                    existingFamilies.put(id, familyId);
                 }
                 members.add(new Object[]{id, trunk});
             }
@@ -198,8 +242,12 @@ public class EnglishEditor {
                     ON DUPLICATE KEY UPDATE branch_id=VALUES(branch_id)
                     """, members.stream().map(pair -> new Object[]{pair[0], trunk, branch}).toList());
             }
+            if (!familyUpdates.isEmpty()) {
+                jdbc.batchUpdate("UPDATE english_word SET family_id=? WHERE id=?", familyUpdates);
+            }
             indexWords(created);
         }
-        return new ImportResult(rows.size(), added, rows.size() - added, words.stream().limit(8).toList());
+        return new ImportResult(rows.size(), added, rows.size() - added,
+                words.stream().map(ImportRow::word).limit(8).toList());
     }
 }

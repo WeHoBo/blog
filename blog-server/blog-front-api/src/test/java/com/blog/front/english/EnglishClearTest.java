@@ -23,6 +23,7 @@ class EnglishClearTest {
         assertEquals(5492, editor.clearWords());
 
         verify(jdbc).update("DELETE FROM english_word");
+        verify(jdbc).update("DELETE FROM english_family");
         verify(jdbc, never()).update("DELETE FROM english_branch");
         verify(jdbc, never()).update("DELETE FROM english_trunk");
         verifyNoInteractions(db);

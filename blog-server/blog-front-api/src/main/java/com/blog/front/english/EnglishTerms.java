@@ -44,6 +44,13 @@ final class EnglishTerms {
                 clean(word.example(), "例句", 1000), translation);
     }
 
+    /** 家族名称：收敛空白；没写「家族」后缀时自动补上，CSV 第 7 列写 succeed 或 succeed 家族都归到同一家族。 */
+    static String family(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String name = clean(raw.replaceAll("\\s+", " "), "家族名称", 48);
+        return name.endsWith("家族") ? name : name + " 家族";
+    }
+
     static Set<String> index(Definition word) {
         return terms(String.join(" ", word.spelling(), word.meaning(), word.example(), word.translation()), true);
     }

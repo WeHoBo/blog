@@ -54,6 +54,7 @@ public class EnglishLibrary {
                 .addValue("limit", size).addValue("offset", (page - 1) * size);
         String from = """
             FROM english_word w LEFT JOIN english_progress p ON p.word_id=w.id AND p.user_id=:uid
+            LEFT JOIN english_family f ON f.id=w.family_id
             WHERE 1=1
             """;
         if (filter.trunkId() != null) {
@@ -106,14 +107,22 @@ public class EnglishLibrary {
         if (total == 0) return new Page(List.of(), 0, 1, size);
         page = Math.min(page, (total - 1) / size + 1);
         params.addValue("offset", (page - 1) * size);
-        List<Word> words = db.query("SELECT w.*, COALESCE(p.level,0) AS mastery " + from + order + " LIMIT :limit OFFSET :offset",
+        Map<Long, Long> wordFamilies = new HashMap<>();
+        List<Word> words = db.query("SELECT w.*, COALESCE(p.level,0) AS mastery, f.name AS family_name " + from + order
+                        + " LIMIT :limit OFFSET :offset",
                 params, (rs, n) -> {
                     Definition definition = new Definition(rs.getString("spelling"),
                             rs.getString("phonetic"), rs.getString("pos"), rs.getString("meaning"),
                             rs.getString("example"), rs.getString("translation"));
-                    return new Word(rs.getLong("id"), definition, rs.getInt("mastery"),
+                    long wordId = rs.getLong("id");
+                    long famId = rs.getLong("family_id");
+                    boolean hasFamily = !rs.wasNull();
+                    String family = rs.getString("family_name");
+                    if (hasFamily && family != null) wordFamilies.put(wordId, famId);
+                    return new Word(wordId, definition, rs.getInt("mastery"),
                             new ArrayList<>(), new ArrayList<>(),
-                            EnglishSearch.hits(definition, searchTokens, scope));
+                            EnglishSearch.hits(definition, searchTokens, scope),
+                            family != null ? family : null, new ArrayList<>());
                 });
         // 只对当前页批量补齐全部归属，不能把上面的 scope 条件带到这里。
         Map<Long, Word> byId = new HashMap<>();
@@ -130,6 +139,22 @@ public class EnglishLibrary {
                 if (!word.trunkIds().contains(trunkId)) word.trunkIds().add(trunkId);
                 long branchId = rs.getLong("branch_id");
                 if (!rs.wasNull()) word.branchIds().add(branchId);
+            });
+        }
+        // 家族词汇：连同当前词一起返回同 family_id 的全部单词，按录入顺序（id）稳定展示。
+        if (!wordFamilies.isEmpty()) {
+            Map<Long, List<FamilyWord>> byFamily = new HashMap<>();
+            db.query("""
+                SELECT family_id, id, spelling, phonetic, pos, meaning
+                FROM english_word WHERE family_id IN (:ids) ORDER BY family_id, id
+                """, Map.of("ids", new HashSet<>(wordFamilies.values())), rs -> {
+                byFamily.computeIfAbsent(rs.getLong("family_id"), k -> new ArrayList<>())
+                        .add(new FamilyWord(rs.getLong("id"), rs.getString("spelling"), rs.getString("phonetic"),
+                                rs.getString("pos"), rs.getString("meaning")));
+            });
+            words.forEach(word -> {
+                Long familyId = wordFamilies.get(word.id());
+                if (familyId != null) word.familyWords().addAll(byFamily.getOrDefault(familyId, List.of()));
             });
         }
         return new Page(words, total, page, size);
