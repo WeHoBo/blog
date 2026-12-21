@@ -105,7 +105,12 @@ const DEFAULT_FILES = [
   'pages/english/words.vue',
   'pages/admin/english.vue',
   'utils/english.ts',
+  'utils/englishLeaves.ts',
   'composables/useEnglish.ts',
+  // 英语树叶片改版（2026-12-21）：SVG 叶片 / 叶簇 / 悬停提示
+  'components/english/LeafNode.vue',
+  'components/english/LeafCluster.vue',
+  'components/english/LeafTooltip.vue',
   // 实时在线人数（2026-12-21）
   'composables/usePresence.ts',
   'plugins/presence.client.ts',

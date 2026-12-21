@@ -363,10 +363,16 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(home, ':to="wordUrl()"', '树根指向总词库')
   must(home, ':to="wordUrl(trunk.id)"', '主干可点击进入对应词库')
   must(home, ':to="wordUrl(trunk.id, branch.id)"', '枝干可点击进入对应分组')
-  must(home, 'v-for="branch in trunk.branches"', '树上画出全部枝干，不再只画前两个')
+  must(home, 'layoutLeaves', '叶片位置由布局函数按树冠区域计算（不硬编码坐标）')
+  must(home, 'EnglishLeafNode', '叶片节点是独立组件（SVG，默认只显示形状）')
+  must(home, 'EnglishLeafCluster', '大量词库自动聚合为叶簇')
+  must(home, 'EnglishLeafTooltip', '悬停 / 聚焦才显示名称与词数')
+  must(home, '全部词库', '顶栏与面板统一叫「词库」')
+  must(home, '词汇分类', '目录入口改叫「词汇分类」')
+  must(home, 'class="branch-panel"', '「全部词库」面板可一键展开完整列表')
+  mustNot(home, 'sprig-cluster', '旧文字胶囊枝干已移除')
   mustNot(home, 'trunk.branches.slice(0, 2)', '旧上限已移除')
-  must(home, 'class="branch-panel"', '「全部枝干」面板可一键展开完整列表')
-  must(home, 'branchCount', '面板标题显示枝干总数')
+  must(home, 'branchCount', '面板标题显示词库总数')
   must(home, 'oak.webp', '真实树形背景图')
   must(home, 'oak-night.webp', '深色模式树图')
   must(home, 'tree.total.toLocaleString()', '树页显示总单词数')
@@ -399,6 +405,18 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   const util = norm(read('utils/english.ts'))
   must(util, "['尚未学习', '不认识', '模糊', '认识', '熟练', '已掌握']", '熟练度档位：不认识 / 模糊 / 认识 / 熟练 / 已掌握')
   must(norm(read('composables/useEnglish.ts')), "admin + 'vocabulary/clear'", '清空接口走统一封装')
+
+  // 英语树叶片改版（2026-12-21）：隐形叶片 + 悬停提示 + 大量聚合
+  const leafLayout = norm(read('utils/englishLeaves.ts'))
+  must(leafLayout, 'CROWN_ZONES', '叶片按主干树冠区域分布（左冠 / 顶部 / 右冠）')
+  must(leafLayout, 'LEAF_CLUSTER_FROM', '词库过多时自动聚合成叶簇')
+  const leafNode = norm(read('components/english/LeafNode.vue'))
+  must(leafNode, '@focus="onFocus"', '键盘 Tab 聚焦也能显示叶片名称')
+  must(leafNode, "pointer === 'touch'", '移动端首触显示信息、再触进入词库')
+  must(leafNode, 'leaf-blade', '叶片是 SVG 路径而非普通按钮')
+  const leafTip = norm(read('components/english/LeafTooltip.vue'))
+  must(leafTip, 'anchorX', '提示框按叶片位置自动选择上下方向并夹在视口内')
+  must(leafTip, 'Teleport', '提示框挂到 body，不被树图 overflow 裁切')
 
   // 后端约定：倒排索引表 + 超管专属筛选 + 管理端权限
   // SQL 补丁会随包发到服务器（仓库里有 blog-server/sql）；Java 源码只在本地仓库有，
