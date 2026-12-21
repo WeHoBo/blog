@@ -132,6 +132,27 @@ public class EnglishEditor {
         return Objects.requireNonNull(key.getKey()).longValue();
     }
 
+    /** 设置单词的「家族词汇」：整组替换，只保存单词之间的关联（展示取拼写/词性/汉语意思），自动去重并去掉自身。 */
+    public void saveRelated(long wordId, List<Long> wordIds) {
+        if (jdbc.queryForList("SELECT id FROM english_word WHERE id=? FOR UPDATE", Long.class, wordId).isEmpty())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单词已不存在");
+        List<Long> ids = wordIds == null ? List.of() : wordIds;
+        if (ids.size() > 100) throw invalid("家族词汇一次最多 100 个");
+        if (ids.stream().anyMatch(i -> i == null || i < 1)) throw invalid("家族词汇编号无效");
+        LinkedHashSet<Long> unique = new LinkedHashSet<>(ids);
+        unique.remove(wordId);
+        if (!unique.isEmpty()) {
+            var found = db.queryForList("SELECT id FROM english_word WHERE id IN (:ids)", Map.of("ids", unique), Long.class);
+            if (found.size() != unique.size())
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "部分家族词汇已不存在，请刷新词库");
+        }
+        jdbc.update("DELETE FROM english_word_related WHERE word_id=?", wordId);
+        if (!unique.isEmpty()) {
+            jdbc.batchUpdate("INSERT INTO english_word_related (word_id,related_id) VALUES (?,?)",
+                    unique.stream().map(rid -> new Object[]{wordId, rid}).toList());
+        }
+    }
+
     /** 家族名称按需创建（同名唯一，写入用 INSERT IGNORE 防并发重名）。 */
     private Map<String, Long> ensureFamilies(Collection<String> names) {
         if (names == null || names.isEmpty()) return Map.of();

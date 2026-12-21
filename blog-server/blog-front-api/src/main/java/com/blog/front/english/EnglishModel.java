@@ -15,9 +15,11 @@ public final class EnglishModel {
     public record SearchHit(String field, String text) {}
     /** 家族词汇条目（同 family_id 的全部单词）。 */
     public record FamilyWord(long id, String spelling, String phonetic, String pos, String meaning) {}
+    /** 挂在某个单词下面一起展示的家族词汇：只有拼写、词性和汉语意思。 */
+    public record RelatedWord(long id, String spelling, String pos, String meaning) {}
     public record Word(long id, Definition content, int level, List<Integer> trunkIds,
                        List<Long> branchIds, List<SearchHit> hits, String family,
-                       List<FamilyWord> familyWords) {}
+                       List<FamilyWord> familyWords, List<RelatedWord> related) {}
     public record Page(List<Word> items, int total, int page, int size) {}
     /** scope：word=仅单词；text=单词+译文；all=全部（含例句与例句翻译）；null/空按 all。 */
     public record Query(Integer trunkId, Long branchId, String q, Integer page, Integer size, Integer level,
@@ -26,6 +28,8 @@ public final class EnglishModel {
     public record BranchInput(Integer trunkId, String name) {}
     /** family 为可选的家族名称（写 succeed 或 succeed 家族都会归一为「succeed 家族」）。 */
     public record WordInput(Definition content, List<Integer> trunkIds, List<Long> branchIds, String family) {}
+    /** 单词的家族词汇：整组替换为 wordIds 指向的单词（顺序即展示顺序）。 */
+    public record RelatedInput(List<Long> wordIds) {}
     public record Membership(List<Long> wordIds, boolean remove) {}
     public record Progress(Integer level) {}
     /** 导入的一行：word 是六列单词内容，family 为可选的第 7 列家族名称。 */

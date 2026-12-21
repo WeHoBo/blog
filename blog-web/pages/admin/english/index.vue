@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowUpRight, FileUp, Pencil, Plus, Search, Shuffle, Trash2 } from 'lucide-vue-next'
-import { ENGLISH_DEFAULT_SCOPE, englishError, englishFields, englishLevels, englishScopes, searchHitName, wordOrigins, wordUrl, type EnglishScope, type EnglishTree, type EnglishWord, type EnglishBranch, type ImportResult, type EnglishPage, type Definition } from '~/utils/english'
+import { ArrowUpRight, FileUp, Pencil, Plus, Search, Shuffle, Trash2, X } from 'lucide-vue-next'
+import { ENGLISH_DEFAULT_SCOPE, englishError, englishFields, englishLevels, englishScopes, searchHitName, wordOrigins, wordUrl, type EnglishScope, type EnglishTree, type EnglishWord, type EnglishBranch, type ImportResult, type EnglishPage, type Definition, type RelatedWord } from '~/utils/english'
 
 definePageMeta({ layout: 'admin', middleware: 'admin' })
 useHead({ title: '英语树管理 · 博观' })
@@ -33,6 +33,14 @@ const branches = ref<number[]>([])
 const upload = ref<File>()
 const preview = ref<ImportResult>()
 const dialogError = ref('')
+// 家族词汇：挂在当前单词下面的关联单词，编辑时搜索词库一键添加（只保留拼写/词性/汉语意思）
+const related = ref<RelatedWord[]>([])
+const relatedQuery = ref('')
+const relatedHits = ref<EnglishWord[]>([])
+const relatedBusy = ref(false)
+const relatedError = ref('')
+let relatedSerial = 0
+let relatedTimer: ReturnType<typeof setTimeout> | undefined
 const selectAll = computed(() => !!results.value?.items.length && results.value.items.every(w => selection.value.includes(w.id)))
 let serial = 0
 
@@ -83,11 +91,58 @@ function openDialog(kind: typeof mode.value, word?: EnglishWord, b?: EnglishBran
   draft.value = word ? { ...word.content } : emptyWord()
   sources.value = word ? [...word.trunkIds] : [trunk.value]
   branches.value = word ? [...word.branchIds] : branch.value ? [branch.value] : []
+  related.value = word?.related ? [...word.related] : []
+  relatedQuery.value = ''
+  relatedHits.value = []
+  relatedBusy.value = false
+  relatedError.value = ''
+  relatedSerial++
+  if (relatedTimer) { clearTimeout(relatedTimer); relatedTimer = undefined }
   upload.value = undefined
   preview.value = undefined
   dialogError.value = ''
   nextTick(() => modal.value?.showModal())
 }
+watch(relatedQuery, value => {
+  if (relatedTimer) clearTimeout(relatedTimer)
+  const q = value.trim()
+  const serial = ++relatedSerial
+  relatedError.value = ''
+  if (!q || mode.value !== 'word' || !editing.value) { relatedHits.value = []; relatedBusy.value = false; return }
+  relatedTimer = setTimeout(async () => {
+    relatedBusy.value = true
+    try {
+      const data = await api.words({ q, scope: 'word', page: 1, size: 8 })
+      if (serial === relatedSerial && modal.value?.open) relatedHits.value = data.items
+    } catch (err) {
+      if (serial === relatedSerial) relatedError.value = englishError(err)
+    } finally {
+      if (serial === relatedSerial) relatedBusy.value = false
+    }
+  }, 250)
+})
+async function saveRelated(next: RelatedWord[], message: string) {
+  if (!editing.value || saving.value) return
+  saving.value = true
+  relatedError.value = ''
+  dialogError.value = ''
+  try {
+    await api.related(editing.value, next.map(r => r.id))
+    related.value = next
+    toast(message, 'success')
+  } catch (err) {
+    relatedError.value = englishError(err)
+  } finally { saving.value = false }
+}
+function relatedPick(word: EnglishWord) {
+  if (!editing.value || saving.value || word.id === editing.value || related.value.some(r => r.id === word.id)) return
+  saveRelated([...related.value, { id: word.id, spelling: word.content.spelling, pos: word.content.pos, meaning: word.content.meaning }],
+    '已添加家族词汇「' + word.content.spelling + '」')
+}
+function relatedRemove(member: RelatedWord) {
+  saveRelated(related.value.filter(r => r.id !== member.id), '已移出家族词汇「' + member.spelling + '」')
+}
+onBeforeUnmount(() => { if (relatedTimer) clearTimeout(relatedTimer) })
 function selectFile(event: Event) {
   upload.value = (event.target as HTMLInputElement).files?.[0]
   preview.value = undefined
@@ -274,10 +329,37 @@ function batch(remove = false) {
                 <input v-else v-model="draft[f.key]" required :maxlength="f.limit" />
               </label>
             </div>
-            <label class="entry">家族词汇（可选）
-              <input v-model="family" maxlength="48" placeholder="例如：succeed 家族（只写 succeed 也会自动补「家族」）" />
-            </label>
-            <p v-if="editing || family" class="help">同一家族的单词会在单词页的「家族词汇」区块一起展示；留空表示不属于任何家族。</p>
+            <section class="related-box" aria-label="家族词汇">
+              <h3>家族词汇</h3>
+              <template v-if="editing">
+                <p class="help">搜索词库中的单词，一键添加到当前单词下面；只保存单词和汉语意思，在单词页跟随这个词展示。</p>
+                <ul v-if="related.length" class="related-items">
+                  <li v-for="member in related" :key="member.id">
+                    <strong lang="en">{{ member.spelling }}</strong>
+                    <span v-if="member.pos" class="r-pos">{{ member.pos }}</span>
+                    <span class="r-meaning">{{ member.meaning }}</span>
+                    <button type="button" class="r-del" :disabled="saving" :aria-label="'移出家族词汇 ' + member.spelling" @click="relatedRemove(member)"><X :size="14" /></button>
+                  </li>
+                </ul>
+                <p v-else class="help">还没有家族词汇。</p>
+                <div role="search" class="related-search">
+                  <Search :size="15" />
+                  <input v-model="relatedQuery" type="search" maxlength="100" placeholder="搜索单词并添加，例如 succeed" aria-label="搜索要添加的家族词汇" />
+                </div>
+                <p v-if="relatedBusy" class="help">正在搜索…</p>
+                <p v-else-if="relatedError" class="danger" role="alert">{{ relatedError }}</p>
+                <ul v-else-if="relatedHits.length" class="related-hits">
+                  <li v-for="hit in relatedHits" :key="hit.id">
+                    <span class="r-word"><strong lang="en">{{ hit.content.spelling }}</strong> <span v-if="hit.content.pos" class="r-pos">{{ hit.content.pos }}</span> {{ hit.content.meaning }}</span>
+                    <button type="button" class="r-add" :disabled="saving || hit.id === editing || related.some(r => r.id === hit.id)" @click="relatedPick(hit)">
+                      {{ hit.id === editing ? '当前词' : related.some(r => r.id === hit.id) ? '已添加' : '添加' }}
+                    </button>
+                  </li>
+                </ul>
+                <p v-else-if="relatedQuery.trim()" class="help">没有匹配的单词。</p>
+              </template>
+              <p v-else class="help">保存单词后，再点「编辑」即可搜索词库，把相关单词添加为它的家族词汇。</p>
+            </section>
             <h3>来源主干和枝干</h3>
             <div v-for="t in tree?.trunks" :key="t.id" class="origins">
               <label><input v-model="sources" type="checkbox" :value="t.id" />{{ t.name }}</label>
@@ -289,7 +371,7 @@ function batch(remove = false) {
           </template>
           <template v-else>
             <p class="help">支持 UTF-8 CSV 和 Excel（.xlsx）首个工作表。每次最多 10,000 行、5 MB。</p>
-            <p class="help">按顺序填写单词、音标、词性、译文、例句和可选的例句翻译；第 7 列可选填「家族」（如 succeed 或 succeed 家族，自动归一为「succeed 家族」），同一家族会在单词页一起展示。</p>
+            <p class="help">按顺序填写单词、音标、词性、译文、例句和可选的例句翻译；第 7 列可选填「家族」（如 succeed 或 succeed 家族，自动归一为「succeed 家族」），只用于后台分类，不影响单词页展示。</p>
             <a href="/english-sample.csv" download="英语树导入示例.csv">下载示例模板（20 词）</a>
             <input type="file" aria-label="词库文件" accept=".csv,.xlsx" required @change="selectFile" />
             <div v-if="preview" class="preview">
@@ -372,6 +454,21 @@ dialog fieldset { display:grid;gap:10px;min-width:0;border:0;padding:0 }
 .origins label { min-height:32px }
 .help,.preview p { color:var(--muted);line-height:1.65 }
 .preview { border:1px solid var(--edge);border-radius:10px;padding:12px;max-height:185px;overflow-y:auto;line-height:1.8 }
+.related-box { display:grid;gap:8px;padding:12px;border:1px solid var(--edge);border-radius:10px }
+.related-box h3 { margin:0;font-weight:650 }
+.related-items,.related-hits { display:grid;gap:6px;list-style:none;padding:0;margin:0;max-height:190px;overflow-y:auto }
+.related-items li,.related-hits li { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;font-size:13px;line-height:1.6 }
+.related-items strong,.related-hits strong { font:600 15px Georgia,serif }
+.related-items .r-meaning,.related-hits .r-word { color:var(--muted);min-width:0 }
+.related-items .r-del { margin-left:auto;width:28px;min-height:28px;padding:0;color:var(--muted) }
+.related-items .r-del:hover { color:#c24141;border-color:#c24141 }
+.r-pos { color:var(--tone) }
+.r-word { flex:1;min-width:0;overflow-wrap:anywhere }
+.related-search { display:flex;align-items:center;gap:7px }
+.related-search input { flex:1;min-width:0 }
+.related-hits .r-add { min-height:30px;padding:4px 10px;font-size:12px }
+.related-hits li { padding-top:6px;border-top:1px solid var(--edge) }
+.related-hits li:first-child { border-top:0;padding-top:0 }
 dialog footer { border-top:1px solid var(--edge);padding-top:12px }
 @media (max-width:700px) {
   .box { padding:13px;border-radius:10px }

@@ -87,6 +87,14 @@ public class EnglishController {
         return Result.ok();
     }
 
+    /** 设置单词的家族词汇：整组替换为 wordIds 指向的单词（顺序即展示顺序），只存关联。 */
+    @PutMapping("/admin/words/{id}/related")
+    @PreAuthorize("hasRole('admin')")
+    public Result<Void> related(@PathVariable long id, @RequestBody RelatedInput input) {
+        editor.saveRelated(id, input.wordIds());
+        return Result.ok();
+    }
+
     @DeleteMapping("/admin/words/{id}")
     @PreAuthorize("hasRole('admin')")
     public Result<Void> deleteWord(@PathVariable long id) {

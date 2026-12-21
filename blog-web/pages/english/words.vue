@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, List, Search, SlidersHorizontal, Volume2 } from 'lucide-vue-next'
+import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, List, Search, SlidersHorizontal, Volume2 } from 'lucide-vue-next'
 import { ENGLISH_DEFAULT_SCOPE, englishError, englishFields, englishLevels, englishScope, englishScopes, searchHitName, wordOrigins, wordUrl, type EnglishScope, type EnglishWord, type EnglishPage, type Definition } from '~/utils/english'
 
 useHead({ title: '单词学习 · 英语树 · 博观' })
@@ -30,6 +30,18 @@ const setting = ref(false)
 const speakable = ref(false)
 const visible = ref<Set<keyof Definition>>(new Set(englishFields.map(f => f.key)))
 const reveals = ref(new Set<string>())
+const RELATED_PREVIEW = 3
+const expandedRelated = ref(new Set<number>())
+function relatedShown(word: EnglishWord) {
+  const list = word.related || []
+  return expandedRelated.value.has(word.id) ? list : list.slice(0, RELATED_PREVIEW)
+}
+function toggleRelated(id: number) {
+  const next = new Set(expandedRelated.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedRelated.value = next
+}
 const fields = computed(() => englishFields.filter(f => f.key !== 'spelling'))
 const current = computed(() => results.value?.items[index.value])
 const cards = computed(() => focused.value ? current.value ? [current.value] : [] : results.value?.items || [])
@@ -42,6 +54,7 @@ async function load(page = 1, offset = 0, scroll = false) {
   const serial = ++request
   failure.value = ''
   reveals.value.clear()
+  expandedRelated.value = new Set()
   results.value = undefined
   if (scope.value.invalid || !tree.value) { busy.value = false; return }
   busy.value = true
@@ -251,17 +264,20 @@ onBeforeUnmount(() => {
               </template>
             </dl>
             <button v-if="focused && englishFields.some(f => word.content[f.key] && !shown(word.id, f.key))" class="reveal" @click="reveal(word)"><Eye :size="16" />揭晓本词</button>
-            <div v-if="word.family" class="family" aria-label="家族词汇">
-              <h3>{{ word.family }}<small>（{{ word.familyWords?.length || 0 }} 个）</small></h3>
-              <ul class="family-list">
-                <li v-for="member in word.familyWords || []" :key="member.id" :class="{ current: member.id === word.id }">
+            <section v-if="word.related?.length && (!focused || shown(word.id, 'meaning'))" class="related" aria-label="家族词汇">
+              <ul class="related-list">
+                <li v-for="member in relatedShown(word)" :key="member.id">
                   <strong lang="en">{{ member.spelling }}</strong>
-                  <span v-if="member.phonetic" class="f-phonetic">{{ member.phonetic }}</span>
-                  <span v-if="member.pos" class="f-pos">{{ member.pos }}</span>
-                  <span class="f-meaning">{{ member.meaning }}</span>
+                  <span v-if="member.pos" class="r-pos">{{ member.pos }}</span>
+                  <span class="r-meaning">{{ member.meaning }}</span>
                 </li>
               </ul>
-            </div>
+              <button v-if="(word.related?.length || 0) > RELATED_PREVIEW" type="button" class="related-more"
+                :aria-expanded="expandedRelated.has(word.id)" @click="toggleRelated(word.id)">
+                {{ expandedRelated.has(word.id) ? '收起' : '查看全部 ' + (word.related?.length || 0) + ' 个家族词汇' }}
+                <ChevronDown v-if="!expandedRelated.has(word.id)" :size="14" />
+              </button>
+            </section>
             <div class="origins" aria-label="单词来源和枝干">
               <div v-for="origin in wordOrigins(tree, word)" :key="origin.id">
                 <NuxtLink :to="wordUrl(origin.id)" class="origin" :class="{ active: scope.trunk?.id === origin.id }">{{ origin.name }}</NuxtLink>
@@ -340,16 +356,14 @@ dd.phonetic,.example { font:17px/1.55 Georgia,"Times New Roman",serif }
 .meaning { font-weight:600 }
 .hidden-field { font-size:12px;padding:6px 12px;border-radius:8px;min-height:32px }
 .reveal { align-self:center }
-.family { padding-top:12px;border-top:1px solid var(--line) }
-.family h3 { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px;font:600 14px system-ui;color:var(--ink) }
-.family h3 small { color:var(--muted);font:12px system-ui }
-.family-list { display:grid;gap:6px;margin-top:8px;list-style:none;padding:0 }
-.family-list li { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;font-size:13px;line-height:1.6;color:var(--muted) }
-.family-list strong { font:600 15px Georgia,serif;color:var(--ink) }
-.family-list .current strong { color:var(--accent) }
-.family-list .f-phonetic { font-family:Georgia,"Times New Roman",serif }
-.family-list .f-pos { color:var(--accent) }
-.family-list .f-meaning { min-width:0;color:var(--ink) }
+.related { display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft) }
+.related-list { display:grid;gap:6px;list-style:none;padding:0;margin:0 }
+.related-list li { display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 7px;font-size:13px;line-height:1.6;color:var(--muted) }
+.related-list strong { font:600 15px Georgia,serif;color:var(--ink) }
+.related-list .r-pos { color:var(--accent) }
+.related-list .r-meaning { min-width:0;color:var(--ink) }
+.study button.related-more { justify-self:start;justify-content:flex-start;gap:3px;min-height:0;padding:2px 0;border:0;border-radius:0;background:none;font-size:12px;color:var(--muted) }
+.study button.related-more:hover { color:var(--accent) }
 .origins { display:grid;gap:6px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line);justify-items:start }
 .origins div { flex-wrap:wrap;gap:5px;max-width:100% }
 .origins a { padding:4px 9px;font-size:12px;border-radius:7px }

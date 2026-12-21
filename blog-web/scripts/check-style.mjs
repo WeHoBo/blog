@@ -390,9 +390,12 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(words, 'scope: searchScope.value', '单词页检索把范围传给后端')
   must(words, 'searchHitName', '命中来源标签（单词 / 译文 / 例句 / 例句翻译）')
   must(words, 'hit.text', '命中例句时显示上下文片段，解释为何被搜到')
-  must(words, 'word.family', '单词卡片显示所属家族')
-  must(words, 'familyWords', '家族词汇列出同家族全部单词（拼写/音标/词性/释义）')
-  must(words, '{{ word.family }}', '家族标题带「家族（N 个）」')
+  must(words, 'word.related', '单词卡片显示挂载的家族词汇（不是家族标签）')
+  must(words, 'related-list', '家族词汇列出关联单词的拼写、词性与汉语意思')
+  must(words, '查看全部', '家族词汇超过默认条数可展开全部')
+  if (words.includes('word.familyWords') || words.includes('{{ word.family }}')) {
+    throw new Error('单词页不再展示分类家族块（family/familyWords 仅后台分类使用）')
+  }
 
   if (existsSync(resolve(ROOT, 'pages/admin/english.vue'))) {
     throw new Error('pages/admin/english.vue 与 pages/admin/english/ 目录并存会让子路由嵌套，管理页必须用 pages/admin/english/index.vue')
@@ -420,9 +423,14 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(admin, 'scope: searchScope.value', '后台检索把范围传给后端')
   must(admin, 'searchHitName', '后台列表显示命中来源')
   must(admin, 'hit.text', '后台列表显示命中例句片段')
-  must(admin, "family: family.value", '后台新建/编辑单词可设置家族')
-  must(admin, '家族词汇（可选）', '后台对话框有家族输入项')
+  must(admin, "family: family.value", '编辑单词时原样保留分类家族，不被清空')
+  must(admin, 'relatedPick', '后台编辑可搜索单词并一键添加为家族词汇')
+  must(admin, 'api.related(', '家族词汇走独立接口整组保存')
+  must(admin, '家族词汇', '后台对话框有家族词汇区块')
   must(admin, '第 7 列可选填「家族」', '导入说明写明第 7 列家族')
+  if (admin.includes('家族词汇（可选）')) {
+    throw new Error('后台对话框不再用文本框填写家族，改为搜索添加单词的家族词汇区块')
+  }
 
   const confusable = norm(read('pages/admin/english/confusable.vue'))
   must(confusable, "definePageMeta({ layout: 'admin', middleware: 'admin' })", '防混淆词库是后台页，需管理员中间件')
@@ -488,6 +496,10 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   must(familySql, "ADD COLUMN `family_id`", 'english_word 增加 family_id 字段')
   must(familySql, 'information_schema.COLUMNS', '加列用 information_schema 判断，脚本可重复执行')
   must(familySql, 'ON DELETE SET NULL', '删除家族只清空单词的家族归属，不删单词')
+  const relatedSql = norm(read('../blog-server/sql/english-related.sql'))
+  must(relatedSql, 'CREATE TABLE IF NOT EXISTS english_word_related', '家族词汇关联表独立于家族/枝干')
+  must(relatedSql, 'REFERENCES english_word(id) ON DELETE CASCADE', '删单词自动解除家族词汇关联')
+  must(relatedSql, 'UNIQUE KEY uk_word_related (word_id, related_id)', '同一单词下家族词汇不重复')
   must(norm(read('public/english-sample.csv')), '例句翻译,家族', '示例 CSV 含第 7 列家族')
   const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java'
   if (existsSync(resolve(ROOT, ctlPath))) {
@@ -507,12 +519,17 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
     must(lib, 'EnglishSearch.hits(definition, searchTokens, scope)', '返回命中来源与例句片段')
     must(lib, 'LEFT JOIN english_family f', '单词查询带出所属家族')
     must(lib, 'FamilyWord', '家族词汇按同 family_id 批量返回')
+    must(lib, 'english_word_related', '单词查询批量带出挂载的家族词汇')
+    must(lib, 'RelatedWord', '家族词汇只返回拼写/词性/汉语意思')
     must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishTerms.java')),
       'static String family(String raw)', '家族名称归一（自动补「家族」后缀）')
     must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishImport.java')),
       'cells.size() > 6', '导入读取第 7 列家族')
-    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishEditor.java')),
-      'INSERT IGNORE INTO english_family', '导入/编辑按家族名按需建档')
+    const editor = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishEditor.java'))
+    must(editor, 'INSERT IGNORE INTO english_family', '导入/编辑按家族名按需建档')
+    must(editor, 'DELETE FROM english_word_related WHERE word_id=?', '家族词汇整组替换')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java')),
+      '"/admin/words/{id}/related"', '家族词汇接口挂在校验过的单词路径下')
     const search = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishSearch.java'))
     must(search, 'raw.replace("!", "!!").replace("%", "!%").replace("_", "!_")', 'LIKE 转义顺序：先 ! 再 % _')
     must(search, 'normalizeScope', '检索范围白名单校验（word / text / all，缺省 all）')
@@ -524,6 +541,8 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
       'EnglishConfusableController.members', '调整单元词库成员要进操作日志')
     must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/service/OperationLogService.java')),
       '新增防混淆单元词库', '新建单元词库的审计动作名')
+    must(norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/service/OperationLogService.java')),
+      'EnglishController.related', '调整单词家族词汇要进操作日志')
   }
 })
 

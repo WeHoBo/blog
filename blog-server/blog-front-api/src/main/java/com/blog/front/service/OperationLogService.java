@@ -158,6 +158,7 @@ public class OperationLogService {
             "execution(* com.blog.front.english.EnglishController.members(..)) || " +
             "execution(* com.blog.front.english.EnglishController.createWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.editWord(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.related(..)) || " +
             "execution(* com.blog.front.english.EnglishController.deleteWord(..)) || " +
             "execution(* com.blog.front.english.EnglishController.upload(..)) || " +
             "execution(* com.blog.front.english.EnglishController.clearWords(..)) || " +
@@ -333,6 +334,7 @@ public class OperationLogService {
             case "EnglishController#members" -> "调整英语枝干成员";
             case "EnglishController#createWord" -> "新增英语单词";
             case "EnglishController#editWord" -> "修改英语单词";
+            case "EnglishController#related" -> "调整单词家族词汇";
             case "EnglishController#deleteWord" -> "删除英语单词";
             case "EnglishController#upload" -> "导入英语词库";
             case "EnglishController#clearWords" -> "清空英语词库";

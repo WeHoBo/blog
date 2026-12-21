@@ -18,6 +18,8 @@ export function useEnglish() {
       ? unwrap(api.put<Envelope<void>>(admin + kind + '/' + id, body))
       : unwrap(api.post<Envelope<void>>(admin + kind, body)),
     remove: (kind: 'words' | 'branches', id: number) => unwrap(api.del<Envelope<void>>(admin + kind + '/' + id)),
+    related: (wordId: number, wordIds: number[]) =>
+      unwrap(api.put<Envelope<void>>(admin + 'words/' + wordId + '/related', { wordIds })),
     clear: () => unwrap(api.post<Envelope<number>>(admin + 'vocabulary/clear')),
     members: (branchId: number, wordIds: number[], remove: boolean) =>
       unwrap(api.post<Envelope<void>>(admin + 'branches/' + branchId + '/members', { wordIds, remove })),

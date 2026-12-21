@@ -35,6 +35,13 @@ export interface FamilyWord {
   pos: string
   meaning: string
 }
+/** 家族词汇：挂在某个单词下面一起展示的关联单词（只有拼写、词性和汉语意思） */
+export interface RelatedWord {
+  id: number
+  spelling: string
+  pos: string
+  meaning: string
+}
 export interface EnglishWord {
   id: number
   content: Definition
@@ -42,10 +49,12 @@ export interface EnglishWord {
   branchIds: number[]
   level: number
   hits?: EnglishSearchHit[]
-  /** 所属家族名称（已含「家族」后缀，如 succeed 家族）；无家族为 null */
+  /** 所属家族名称（已含「家族」后缀，如 succeed 家族）；无家族为 null。仅后台分类展示 */
   family?: string | null
   /** 同家族的全部单词（含当前词），按录入顺序 */
   familyWords?: FamilyWord[]
+  /** 挂在当前单词下面的家族词汇（拼写、词性、汉语意思），按添加顺序 */
+  related?: RelatedWord[]
 }
 export interface EnglishPage { items: EnglishWord[], total: number, page: number, size: number }
 export interface EnglishQuery { trunkId?: number, branchId?: number, q?: string, page?: number, size?: number, level?: number, scope?: EnglishScope }

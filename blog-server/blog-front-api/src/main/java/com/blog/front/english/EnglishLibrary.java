@@ -122,7 +122,7 @@ public class EnglishLibrary {
                     return new Word(wordId, definition, rs.getInt("mastery"),
                             new ArrayList<>(), new ArrayList<>(),
                             EnglishSearch.hits(definition, searchTokens, scope),
-                            family != null ? family : null, new ArrayList<>());
+                            family != null ? family : null, new ArrayList<>(), new ArrayList<>());
                 });
         // 只对当前页批量补齐全部归属，不能把上面的 scope 条件带到这里。
         Map<Long, Word> byId = new HashMap<>();
@@ -156,6 +156,19 @@ public class EnglishLibrary {
                 Long familyId = wordFamilies.get(word.id());
                 if (familyId != null) word.familyWords().addAll(byFamily.getOrDefault(familyId, List.of()));
             });
+        }
+        // 家族词汇：当前单词挂载的关联单词（按添加顺序），只返回拼写、词性与汉语意思。
+        if (!byId.isEmpty()) {
+            Map<Long, List<RelatedWord>> byWord = new HashMap<>();
+            db.query("""
+                SELECT r.word_id, w.id, w.spelling, w.pos, w.meaning
+                FROM english_word_related r JOIN english_word w ON w.id=r.related_id
+                WHERE r.word_id IN (:ids) ORDER BY r.word_id, r.id
+                """, Map.of("ids", byId.keySet()), rs -> {
+                byWord.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new RelatedWord(rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5)));
+            });
+            words.forEach(word -> word.related().addAll(byWord.getOrDefault(word.id(), List.of())));
         }
         return new Page(words, total, page, size);
     }
