@@ -21,6 +21,7 @@ import {
   ScrollText,
   Settings,
   Tags,
+  TreeDeciduous,
   Trash2,
   Users
 } from 'lucide-vue-next'
@@ -71,6 +72,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { to: '/admin/categories', label: '分类管理', group: 'content', icon: FolderTree, desc: '管理文章分类' },
   { to: '/admin/tags', label: '标签管理', group: 'content', icon: Tags, desc: '管理文章标签' },
   { to: '/admin/series', label: '系列管理', group: 'content', icon: Library, desc: '管理系列、封面与成员排序' },
+  { to: '/admin/english', label: '英语树', group: 'content', icon: TreeDeciduous, desc: '管理词库、枝干和单词归属，批量导入新词' },
   { to: '/admin/articles/trash', label: '回收站', group: 'content', icon: Trash2, desc: '已删除文章的恢复与彻底删除' },
   { to: '/admin/comments', label: '评论管理', group: 'interaction', icon: MessageSquare, desc: '审核评论与处理举报' },
   { to: '/admin/links', label: '友链管理', group: 'interaction', icon: Link2, desc: '管理友情链接' },

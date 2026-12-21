@@ -40,6 +40,7 @@ const items = [
   { to: '/categories', label: '分类', icon: 'M3 7V5h7l2 3h9v12H3V7z' },
   { to: '/tags', label: '标签', icon: 'M3 4h8l10 10-7 7L3 10zM7.2 7.4h.1' },
   { to: '/archive', label: '归档', icon: 'M3 8V4h18v4H3zm2 1v11h14V9m-10 3h6' },
+  { to: '/english', label: '英语树', icon: 'M12 21v-9m0 4-3-3m3 1 3-3M8 18a5 5 0 0 1-1-10 5 5 0 0 1 10 0 5 5 0 0 1-1 10' },
   { to: '/about', label: '关于', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-10v6m0-10v.1' },
   { to: '/about#links', label: '友链', icon: 'm10 8 2-2a4 4 0 0 1 6 6l-3 3m-1 1-2 2a4 4 0 0 1-6-6l3-3m0 5 6-6' },
 ]
@@ -50,6 +51,7 @@ function active(to: string) {
   if (to.startsWith('/about')) return route.path === '/about' && (to.endsWith('#links') === (route.hash === '#links'))
   if (to === '/categories') return route.path === to || route.path.startsWith('/category/')
   if (to === '/tags') return route.path === to || route.path.startsWith('/tag/')
+  if (to === '/english') return route.path === to || route.path.startsWith('/english/')
   return route.path === to
 }
 </script>

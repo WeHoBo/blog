@@ -1,0 +1,117 @@
+package com.blog.front.english;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.*;
+
+import static com.blog.front.english.EnglishModel.*;
+import static com.blog.front.english.EnglishTerms.invalid;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class EnglishLibrary {
+    private final NamedParameterJdbcTemplate db;
+
+    public Tree tree(Long userId) {
+        var params = new MapSqlParameterSource("uid", userId);
+        Map<Integer, List<Branch>> groups = new HashMap<>();
+        db.query("""
+            SELECT b.id, b.trunk_id, b.name, COUNT(m.word_id) AS total, COUNT(p.word_id) AS mastered
+            FROM english_branch b LEFT JOIN english_word_branch m ON m.branch_id=b.id
+            LEFT JOIN english_progress p ON p.word_id=m.word_id AND p.user_id=:uid AND p.level=5
+            GROUP BY b.id, b.trunk_id, b.name ORDER BY b.id
+            """, params, rs -> {
+            int origin = rs.getInt("trunk_id");
+            groups.computeIfAbsent(origin, k -> new ArrayList<>()).add(new Branch(
+                    rs.getLong("id"), origin, rs.getString("name"), rs.getInt("total"), rs.getInt("mastered")));
+        });
+        List<Trunk> trunks = db.query("""
+            SELECT t.id, t.name, COUNT(m.word_id) AS total, COUNT(p.word_id) AS mastered
+            FROM english_trunk t LEFT JOIN english_word_trunk m ON m.trunk_id=t.id
+            LEFT JOIN english_progress p ON p.word_id=m.word_id AND p.user_id=:uid AND p.level=5
+            GROUP BY t.id, t.name ORDER BY t.id
+            """, params, (rs, n) -> new Trunk(rs.getInt("id"), rs.getString("name"), rs.getInt("total"),
+                rs.getInt("mastered"), groups.getOrDefault(rs.getInt("id"), List.of())));
+        return db.queryForObject("""
+            SELECT COUNT(*) AS total, COUNT(p.word_id) AS studied, COUNT(CASE WHEN p.level=5 THEN 1 END) AS mastered
+            FROM english_word w LEFT JOIN english_progress p ON p.word_id=w.id AND p.user_id=:uid
+            """, params, (rs, n) -> new Tree(rs.getInt("total"), rs.getInt("studied"), rs.getInt("mastered"), trunks));
+    }
+
+    public Page words(Query filter, Long userId) {
+        int page = filter.page() == null ? 1 : filter.page();
+        int size = filter.size() == null ? 20 : filter.size();
+        if (page < 1 || page > 1_000_000 || size < 1 || size > 100) throw invalid("分页参数超出范围");
+        var params = new MapSqlParameterSource("uid", userId)
+                .addValue("limit", size).addValue("offset", (page - 1) * size);
+        String from = """
+            FROM english_word w LEFT JOIN english_progress p ON p.word_id=w.id AND p.user_id=:uid
+            WHERE 1=1
+            """;
+        if (filter.trunkId() != null) {
+            if (filter.trunkId() < 1 || filter.trunkId() > 3) throw invalid("主干不存在");
+            params.addValue("trunk", filter.trunkId());
+            from += " AND w.id IN (SELECT word_id FROM english_word_trunk WHERE trunk_id=:trunk)";
+        }
+        if (filter.branchId() != null) {
+            params.addValue("branch", filter.branchId());
+            var origins = db.queryForList("SELECT trunk_id FROM english_branch WHERE id=:branch", params, Integer.class);
+            if (origins.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "该枝干已不存在");
+            if (filter.trunkId() != null && !origins.contains(filter.trunkId())) throw invalid("枝干与所选主干不匹配");
+            from += " AND w.id IN (SELECT word_id FROM english_word_branch WHERE branch_id=:branch)";
+        }
+        if (filter.level() != null) {
+            if (filter.level() < 0 || filter.level() > 5) throw invalid("熟练度范围为 0 至 5");
+            params.addValue("level", filter.level());
+            from += filter.level() == 0 ? " AND p.word_id IS NULL" : " AND p.level=:level";
+        }
+        String order = " ORDER BY w.spelling, w.id";
+        if (filter.q() != null && !filter.q().isBlank()) {
+            String q = EnglishTerms.clean(filter.q().replace('’', '\''), "关键词", 100);
+            var terms = EnglishTerms.search(q);
+            params.addValue("terms", terms).addValue("termCount", terms.size())
+                    .addValue("exact", q).addValue("prefix", q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
+            from += """
+                 AND (w.spelling LIKE :prefix ESCAPE '!' OR w.id IN (
+                    SELECT word_id FROM english_term WHERE term IN (:terms)
+                    GROUP BY word_id HAVING COUNT(*)=:termCount))
+                """;
+            order = " ORDER BY (w.spelling=:exact) DESC, (w.spelling LIKE :prefix ESCAPE '!') DESC, w.spelling, w.id";
+        }
+
+        int total = db.queryForObject("SELECT COUNT(*) " + from, params, Integer.class);
+        if (total == 0) return new Page(List.of(), 0, 1, size);
+        page = Math.min(page, (total - 1) / size + 1);
+        params.addValue("offset", (page - 1) * size);
+        List<Word> words = db.query("SELECT w.*, COALESCE(p.level,0) AS mastery " + from + order + " LIMIT :limit OFFSET :offset",
+                params, (rs, n) -> new Word(rs.getLong("id"), new Definition(rs.getString("spelling"),
+                        rs.getString("phonetic"), rs.getString("pos"), rs.getString("meaning"),
+                        rs.getString("example"), rs.getString("translation")), rs.getInt("mastery"),
+                        new ArrayList<>(), new ArrayList<>()));
+        // 只对当前页批量补齐全部归属，不能把上面的 scope 条件带到这里。
+        Map<Long, Word> byId = new HashMap<>();
+        words.forEach(word -> byId.put(word.id(), word));
+        if (!byId.isEmpty()) {
+            db.query("""
+                SELECT t.word_id, t.trunk_id, b.branch_id
+                FROM english_word_trunk t LEFT JOIN english_word_branch b
+                    ON b.word_id=t.word_id AND b.trunk_id=t.trunk_id
+                WHERE t.word_id IN (:ids) ORDER BY t.word_id, t.trunk_id, b.branch_id
+                """, Map.of("ids", byId.keySet()), rs -> {
+                Word word = byId.get(rs.getLong("word_id"));
+                int trunkId = rs.getInt("trunk_id");
+                if (!word.trunkIds().contains(trunkId)) word.trunkIds().add(trunkId);
+                long branchId = rs.getLong("branch_id");
+                if (!rs.wasNull()) word.branchIds().add(branchId);
+            });
+        }
+        return new Page(words, total, page, size);
+    }
+}

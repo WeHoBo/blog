@@ -100,6 +100,11 @@ const DEFAULT_FILES = [
   'pages/forgot-password.vue',
   'pages/profile.vue',
   'stores/auth.ts',
+  // 英语树（2026-12-21）：树页 / 单词页 / 后台词库管理 / 类型与工具
+  'pages/english/index.vue',
+  'pages/english/words.vue',
+  'pages/admin/english.vue',
+  'utils/english.ts',
 ]
 
 const files = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_FILES

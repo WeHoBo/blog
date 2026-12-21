@@ -72,6 +72,15 @@ class OperationLogAuditCoverageTest {
                 "AdminSeriesController.setFeatured",
                 "AdminSeriesController.order",
                 "ArticleController.assignSeries",
+                // 第 6 组：英语树词库管理（2026-12-21）
+                "EnglishController.createBranch",
+                "EnglishController.renameBranch",
+                "EnglishController.deleteBranch",
+                "EnglishController.members",
+                "EnglishController.createWord",
+                "EnglishController.editWord",
+                "EnglishController.deleteWord",
+                "EnglishController.upload",
         };
         for (String sig : required) {
             assertTrue(p.contains(sig), "切点缺少: " + sig);
@@ -153,6 +162,21 @@ class OperationLogAuditCoverageTest {
         assertEquals("批量设置文章系列", service.actionOf("ArticleController", "assignSeries", "article", true));
         assertEquals("series", service.targetTypeOf("AdminSeriesController", "delete"));
         assertEquals("article", service.targetTypeOf("ArticleController", "assignSeries"));
+    }
+
+    @Test
+    void actionOf_mapsEnglishTreeActions() {
+        assertEquals("新增英语枝干", service.actionOf("EnglishController", "createBranch", "english", true));
+        assertEquals("修改英语枝干", service.actionOf("EnglishController", "renameBranch", "english", true));
+        assertEquals("删除英语枝干（失败）", service.actionOf("EnglishController", "deleteBranch", "english", false));
+        assertEquals("调整英语枝干成员", service.actionOf("EnglishController", "members", "english", true));
+        assertEquals("新增英语单词", service.actionOf("EnglishController", "createWord", "english", true));
+        assertEquals("修改英语单词", service.actionOf("EnglishController", "editWord", "english", true));
+        assertEquals("删除英语单词", service.actionOf("EnglishController", "deleteWord", "english", true));
+        assertEquals("导入英语词库", service.actionOf("EnglishController", "upload", "english", true));
+        assertEquals("english", service.targetTypeOf("EnglishController", "deleteWord"));
+        // 同名 create/update 不能串到文章上
+        assertEquals("新增文章", service.actionOf("ArticleController", "create", "article", true));
     }
 
     @Test

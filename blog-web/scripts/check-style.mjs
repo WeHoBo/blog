@@ -7,7 +7,7 @@
  * 只断言 CSS/模板里「写死的约定」，不做渲染验证。
  * 用法：node scripts/check-style.mjs
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -348,6 +348,65 @@ check('统一视觉规范（2026-12-20 收尾）：后台底色 / 面板圆角�
   if (bad.length) throw new Error(bad.join('、'))
 })
 
+check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管理 / 倒排索引与超管筛选', () => {
+  const header = norm(read('components/Header.vue'))
+  must(header, 'to="/english"', '移动端菜单也有英语树入口')
+  must(norm(read('components/ReferenceRail.vue')), "{ to: '/english'", '参考版式侧栏有英语树入口')
+  must(norm(read('components/home/SkinSidebar.vue')), "{ to: '/english'", '手记版式侧栏有英语树入口')
+  const nav = norm(read('utils/adminNav.ts'))
+  must(nav, "to: '/admin/english'", '后台导航有英语树管理')
+  must(nav, 'TreeDeciduous', '菜单图标走 Lucide')
+
+  const home = norm(read('pages/english/index.vue'))
+  must(home, "useAsyncData('english-tree'", '树页用 useAsyncData 取数（SSR 可用）')
+  must(home, 'tree-root', '树根入口（进「所有单词」）')
+  must(home, ':to="wordUrl()"', '树根指向总词库')
+  must(home, ':to="wordUrl(trunk.id)"', '主干可点击进入对应词库')
+  must(home, ':to="wordUrl(trunk.id, branch.id)"', '枝干可点击进入对应分组')
+  must(home, 'oak.webp', '真实树形背景图')
+  must(home, 'oak-night.webp', '深色模式树图')
+  must(home, 'tree.total.toLocaleString()', '树页显示总单词数')
+
+  const words = norm(read('pages/english/words.vue'))
+  must(words, 'wordOrigins(tree, word)', '单词标注来源主干与全部枝干')
+  must(words, 'englishLevels', '五档熟练度')
+  must(words, '只看单词和音标', '可只看单词和音标（其余遮盖）')
+  must(words, 'reveals.add(', '被遮盖内容可手动揭开')
+  must(words, 'localStorage', '显示偏好存本地')
+  must(words, 'auth.isSuper', '按熟练度筛选只给超管')
+  must(words, 'englishScope', '非法 trunk/branch 参数走兜底，不白屏')
+  must(words, 'aria-label="检索当前词库"', '各单词区都有检索框')
+
+  const admin = norm(read('pages/admin/english.vue'))
+  must(admin, '<AdminPageHeader', '后台页头统一')
+  if ((admin.match(/<script setup/g) || []).length !== 1) throw new Error('后台英语树页只能有一个 <script setup>（曾重复出现两个导致 SFC 编译失败）')
+  must(admin, "api.save('words'", '单词增改')
+  must(admin, 'api.members(', '枝干成员：复制 / 移出（不删原词）')
+  must(admin, '新增枝干', '枝干可自定义命名')
+  must(admin, '导入词库', 'CSV / Excel 批量导入')
+  must(admin, 'saving', '写操作防重复提交')
+
+  const util = norm(read('utils/english.ts'))
+  must(util, "['尚未学习', '不认识', '模糊', '认识', '熟练', '已掌握']", '熟练度档位：不认识 / 模糊 / 认识 / 熟练 / 已掌握')
+
+  // 后端约定：倒排索引表 + 超管专属筛选 + 管理端权限
+  // SQL 补丁会随包发到服务器（仓库里有 blog-server/sql）；Java 源码只在本地仓库有，
+  // 服务器仓库没有后端源码，所以 Java 断言仅在文件存在时执行，线上由部署脚本直接校验 jar。
+  const sql = norm(read('../blog-server/sql/english-tree.sql'))
+  must(sql, 'CREATE TABLE IF NOT EXISTS english_term', '倒排索引表（词项 → 单词）')
+  must(sql, 'CREATE TABLE IF NOT EXISTS english_progress', '熟练度表（按用户）')
+  must(sql, 'CREATE TABLE IF NOT EXISTS english_word_branch', '枝干成员表（同一词可进多个枝干）')
+  must(sql, "VALUES (1, '考研词汇'), (2, '四级词汇'), (3, '六级词汇')", '三个主干：考研 / 四级 / 六级')
+  const ctlPath = '../blog-server/blog-front-api/src/main/java/com/blog/front/english/EnglishController.java'
+  if (existsSync(resolve(ROOT, ctlPath))) {
+    const ctl = norm(read(ctlPath))
+    must(ctl, "@PreAuthorize(\"#query.level() == null or hasRole('super')\")", '按熟练度筛选仅超管可用（方法级）')
+    must(ctl, '@PreAuthorize("hasRole(\'admin\')")', '词库写接口全部要求管理员')
+    const sec = norm(read('../blog-server/blog-front-api/src/main/java/com/blog/front/config/SecurityConfig.java'))
+    must(sec, '.requestMatchers("/api/english/admin/**").hasRole("admin")', '英语树管理接口 URL 层也要 admin')
+  }
+})
+
 check('玻璃胶囊：半透明玻璃 + 渐变描边细高光 + 深色分支', () => {
   must(css, '.nav-pill {')
   must(css, 'linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .18)) border-box')
@@ -404,9 +463,10 @@ check('橙色主色 + 冷白页面底色，色相滑块同步', () => {
   must(tw, "500: 'hsl(218 13% 44%)'", 'gray 换成冷中性灰')
 })
 
-check('顶栏导航：玻璃外胶囊 + 墨色滑动胶囊 + 六项（含「文章」，所有皮肤统一）', () => {
+check('顶栏导航：玻璃外胶囊 + 墨色滑动胶囊 + 固定项（含「文章」「英语树」，所有皮肤统一）', () => {
   const header = norm(read('components/Header.vue'))
   must(header, "[NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)]", '导航含「文章」项')
+  must(header, "{ to: '/english', label: '英语树' }", '导航含「英语树」入口（2026-12-21）')
   mustNot(header, 'const navItems = computed(() => reference.value', '不再按皮肤分叉导航项')
   must(header, "{ to: '/about', label: '关于我' }", '导航按参考稿叫「关于我」')
   must(header, 'site-nav-links relative hidden lg:flex items-center gap-1 bg-white/40', '玻璃外胶囊保留')

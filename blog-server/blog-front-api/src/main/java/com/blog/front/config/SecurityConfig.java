@@ -37,6 +37,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/article/*/view").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/category/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/tag/**").permitAll()
+                .requestMatchers("/api/english/admin/**").hasRole("admin")
+                .requestMatchers(HttpMethod.GET, "/api/english/tree", "/api/english/words").permitAll()
                 // 系列页（/series/<slug>）是公开页面，访客未登录也要能读
                 .requestMatchers(HttpMethod.GET, "/api/series/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/comment/**").permitAll()

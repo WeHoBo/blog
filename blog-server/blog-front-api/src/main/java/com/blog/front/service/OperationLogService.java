@@ -148,7 +148,18 @@ public class OperationLogService {
             "execution(* com.blog.front.controller.AdminSeriesController.delete(..)) || " +
             "execution(* com.blog.front.controller.AdminSeriesController.setFeatured(..)) || " +
             "execution(* com.blog.front.controller.AdminSeriesController.order(..)) || " +
-            "execution(* com.blog.front.controller.ArticleController.assignSeries(..))")
+            "execution(* com.blog.front.controller.ArticleController.assignSeries(..)) || " +
+            // —— 第 6 组：英语树词库管理（2026-12-21）。只记管理端写操作：
+            // 学习进度 progress 是每个用户点一下就写一条，量级「词数 × 用户数」，
+            // 记进来只会把审计表刷满，它不是安全事件。 ——
+            "execution(* com.blog.front.english.EnglishController.createBranch(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.renameBranch(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.deleteBranch(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.members(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.createWord(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.editWord(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.deleteWord(..)) || " +
+            "execution(* com.blog.front.english.EnglishController.upload(..))")
     public void writeOperations() {
     }
 
@@ -300,6 +311,15 @@ public class OperationLogService {
             case "AdminSeriesController#setFeatured" -> "设置精品系列";
             case "AdminSeriesController#order" -> "调整系列文章顺序";
             case "ArticleController#assignSeries" -> "批量设置文章系列";
+            // 第 6 组：英语树词库管理
+            case "EnglishController#createBranch" -> "新增英语枝干";
+            case "EnglishController#renameBranch" -> "修改英语枝干";
+            case "EnglishController#deleteBranch" -> "删除英语枝干";
+            case "EnglishController#members" -> "调整英语枝干成员";
+            case "EnglishController#createWord" -> "新增英语单词";
+            case "EnglishController#editWord" -> "修改英语单词";
+            case "EnglishController#deleteWord" -> "删除英语单词";
+            case "EnglishController#upload" -> "导入英语词库";
             default -> {
                 // 新增切点但忘了写动作名时，至少落到可读的通用名，不绝写错类
                 if ("CommentAdminController".equals(declaring) && "handleReport".equals(method)) {
@@ -346,6 +366,9 @@ public class OperationLogService {
         }
         if ("AdminSeriesController".equals(declaring)) {
             return "series";
+        }
+        if ("EnglishController".equals(declaring)) {
+            return "english";
         }
         return "article";
     }

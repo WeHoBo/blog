@@ -145,6 +145,7 @@ const year = new Date().getFullYear()
 
 const nav = [
   { to: '/', label: '首页', d: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { to: '/english', label: '英语树', d: 'M12 21v-9m0 4-3-3m3 1 3-3M8 18a5 5 0 0 1-1-10 5 5 0 0 1 10 0 5 5 0 0 1-1 10' },
   { to: '/archive', label: '归档', d: 'M4 7h16M6 7V4h12v3M5 7v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7M10 12h4' },
   { to: '/categories', label: '分类', d: 'M4 6a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z' },
   { to: '/tags', label: '标签', d: 'M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1 1 0 0 1 0 1.4zM7.5 7.5h.01' },

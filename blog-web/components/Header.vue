@@ -140,6 +140,7 @@
     <div v-if="mobileOpen" class="mobile-menu lg:hidden border-t dark:border-gray-700 py-3 space-y-1 pb-4 px-4">
       <NuxtLink to="/" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">首页</NuxtLink>
       <NuxtLink to="/?view=articles" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">文章</NuxtLink>
+      <NuxtLink to="/english" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">英语树</NuxtLink>
       <NuxtLink v-if="authStore.isAdmin" to="/admin/articles" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">管理后台</NuxtLink>
       <NuxtLink v-if="authStore.isAuthor" to="/author" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">我的文章</NuxtLink>
       <NuxtLink to="/about" @click="mobileOpen = false" class="block px-3 py-2 rounded-md text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10">关于</NuxtLink>
@@ -402,15 +403,15 @@ onUnmounted(() => {
   if (scrollRafId) cancelAnimationFrame(scrollRafId)
 })
 
-/** 顶栏导航项：只有这 5 个，写死比从 categoryTree 推更可控 */
+/** 固定站点入口，文章列表保留独立高亮。 */
 const NAV = [
   { to: '/', label: '首页' },
   { to: '/categories', label: '分类' },
   { to: '/tags', label: '标签' },
   { to: '/archive', label: '归档' },
+  { to: '/english', label: '英语树' },
   { to: '/about', label: '关于我' }
 ]
-/** 顶栏导航项：六项固定（「文章」= 首页列表态 /?view=articles），所有皮肤同一套 */
 const navItems = computed(() => [NAV[0], { to: '/?view=articles', label: '文章' }, ...NAV.slice(1)])
 
 /** 顶栏导航的滑动玻璃胶囊：跟着当前项走（切换皮肤 / 登录态都会让导航项变） */
