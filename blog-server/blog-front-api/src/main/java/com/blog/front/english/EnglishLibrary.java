@@ -76,14 +76,22 @@ public class EnglishLibrary {
         if (filter.q() != null && !filter.q().isBlank()) {
             String q = EnglishTerms.clean(filter.q().replace('’', '\''), "关键词", 100);
             var terms = EnglishTerms.search(q);
-            params.addValue("terms", terms).addValue("termCount", terms.size())
-                    .addValue("exact", q).addValue("prefix", q.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%");
-            from += """
-                 AND (w.spelling LIKE :prefix ESCAPE '!' OR w.id IN (
-                    SELECT word_id FROM english_term WHERE term IN (:terms)
-                    GROUP BY word_id HAVING COUNT(*)=:termCount))
-                """;
-            order = " ORDER BY (w.spelling=:exact) DESC, (w.spelling LIKE :prefix ESCAPE '!') DESC, w.spelling, w.id";
+            params.addValue("exact", q).addValue("prefix", EnglishSearch.startsWith(q))
+                    .addValue("wholeSub", EnglishSearch.contains(q));
+            // 每个词项两种命中方式：单词本身包含这个片段（子串，如 don → abandon），
+            // 或倒排索引里有这个词项（中文译文 / 例句）。多个词项仍是 AND，前缀命中单独保留。
+            StringBuilder match = new StringBuilder(" AND (w.spelling LIKE :prefix ESCAPE '!' OR (");
+            int i = 0;
+            for (String term : terms) {
+                if (i > 0) match.append(" AND ");
+                String key = Integer.toString(i++);
+                params.addValue("sub" + key, EnglishSearch.contains(term)).addValue("term" + key, term);
+                match.append("(w.spelling LIKE :sub").append(key).append(" ESCAPE '!'")
+                        .append(" OR w.id IN (SELECT word_id FROM english_term WHERE term=:term").append(key).append("))");
+            }
+            from += match.append("))");
+            order = " ORDER BY (w.spelling=:exact) DESC, (w.spelling LIKE :prefix ESCAPE '!') DESC, "
+                    + "(w.spelling LIKE :wholeSub ESCAPE '!') DESC, w.spelling, w.id";
         }
 
         int total = db.queryForObject("SELECT COUNT(*) " + from, params, Integer.class);

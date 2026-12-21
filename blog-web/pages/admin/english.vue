@@ -166,9 +166,13 @@ function batch(remove = false) {
       </div>
       <div class="groups">
         <button class="chip" :aria-pressed="!branch" :disabled="saving" @click="choose(trunk)">主干全部</button>
-        <button v-for="b in active?.branches" :key="b.id" class="chip" :aria-pressed="branch === b.id" :disabled="saving" @click="choose(trunk, b.id)">
-          {{ b.name }} · {{ b.total }}
-        </button>
+        <span v-for="b in active?.branches" :key="b.id" class="chip-group">
+          <button class="chip" :aria-pressed="branch === b.id" :disabled="saving" @click="choose(trunk, b.id)">
+            {{ b.name }} · {{ b.total }}
+          </button>
+          <button class="chip-del" :aria-label="'删除枝干 ' + b.name" :title="'删除枝干 ' + b.name"
+            :disabled="saving" @click="remove('branches', b.id, b.name)"><Trash2 :size="13" /></button>
+        </span>
         <button class="action dashed" :disabled="saving" @click="openDialog('branch')"><Plus :size="15" />新增枝干</button>
       </div>
       <div v-if="group" class="branch-tools">
@@ -297,6 +301,11 @@ button[aria-pressed=true] { color:var(--tone);border-color:currentColor;backgrou
 .groups,.bulk,.branch-tools,.pager { margin-top:14px }
 .groups,.pager { padding-top:14px;border-top:1px solid var(--edge) }
 .chip,.dashed { min-height:34px;font-size:13px;padding:6px 10px }
+.chip-group { display:inline-flex;align-items:stretch }
+.chip-group .chip { border-radius:8px 0 0 8px;border-right:0 }
+.chip-del { display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 7px;border:1px solid var(--edge);border-left:0;border-radius:0 8px 8px 0;background:var(--paper);color:var(--muted) }
+.chip-del:hover { color:#c24141;border-color:#c24141 }
+.dark .chip-del:hover { color:#fda4af;border-color:#fda4af }
 .dashed { border-style:dashed;color:var(--tone) }
 .branch-tools { font-size:13px;gap:18px }
 .branch-tools a,.state button,dialog a { color:var(--tone) }

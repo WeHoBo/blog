@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpRight, BookOpen, ChevronRight, Leaf, ListTree, Search, Settings2, TreeDeciduous } from 'lucide-vue-next'
+import { ArrowUpRight, BookOpen, ChevronRight, GitBranch, Leaf, ListTree, Search, Settings2, TreeDeciduous } from 'lucide-vue-next'
 import { englishError, trunkCodes, wordUrl } from '~/utils/english'
 
 useHead({ title: '英语树 · 博观', meta: [{ name: 'description', content: '在考研、四级和六级词库间探索英语，按词族和主题学习，记录自己的掌握进度。' }] })
@@ -10,13 +10,12 @@ const { data: tree, status, error, refresh } = await useAsyncData('english-tree'
 const progress = computed(() => tree.value?.total ? Math.round(tree.value.mastered * 100 / tree.value.total) : 0)
 const keyword = ref('')
 const directory = ref<HTMLElement>()
+const showBranches = ref(false)
+const branchCount = computed(() => tree.value?.trunks.reduce((n, t) => n + t.branches.length, 0) ?? 0)
 const tracks = [
   'M 683 500 Q 602 433 515 413 L 396 366',
   'M 715 465 Q 669 380 730 268 L 697 195',
   'M 775 489 Q 878 452 934 390 L 1056 347'
-]
-const quick = [
-  [[18,48],[30,30]], [[43,20],[57,16]], [[70,31],[82,48]]
 ]
 function search() {
   if (keyword.value.trim()) navigateTo({ path: '/english/words', query: { q: keyword.value.trim() } })
@@ -41,6 +40,9 @@ function showDirectory() {
           <button type="submit" aria-label="搜索" :disabled="!keyword.trim()"><ChevronRight :size="18" /></button>
         </form>
         <button class="tool" @click="showDirectory"><ListTree :size="17" />词库目录</button>
+        <button class="tool" :aria-expanded="showBranches" @click="showBranches = !showBranches">
+          <GitBranch :size="17" />全部枝干 {{ branchCount }}
+        </button>
         <ClientOnly><NuxtLink v-if="auth.isAdmin" to="/admin/english" class="tool"><Settings2 :size="17" />管理</NuxtLink></ClientOnly>
       </div>
     </header>
@@ -69,12 +71,13 @@ function showDirectory() {
               <small>{{ trunk.total.toLocaleString() }} 词</small>
               <i v-if="auth.isLoggedIn" :title="'已掌握 ' + trunk.mastered + ' 词'"><b :style="{ width: (trunk.total ? trunk.mastered / trunk.total * 100 : 0) + '%' }" /></i>
             </NuxtLink>
-            <NuxtLink v-for="(branch, i) in trunk.branches.slice(0, 2)" :key="'b'+branch.id"
-              :to="wordUrl(trunk.id, branch.id)" class="sprig" :data-parent="trunk.id" :data-secondary="i === 1 ? '' : undefined"
-              :title="trunk.name + ' · ' + branch.name + ' · ' + branch.total + ' 词'"
-              :style="{ left: quick[trunk.id-1][i][0]+'%', top: quick[trunk.id-1][i][1]+'%' }">
-              <Leaf :size="14" /><span>{{ branch.name }}</span>
-            </NuxtLink>
+            <div v-if="trunk.branches.length" class="sprig-cluster" :data-parent="trunk.id">
+              <NuxtLink v-for="branch in trunk.branches" :key="'b'+branch.id"
+                :to="wordUrl(trunk.id, branch.id)" class="sprig"
+                :title="trunk.name + ' · ' + branch.name + ' · ' + branch.total + ' 词'">
+                <Leaf :size="12" /><span>{{ branch.name }}</span>
+              </NuxtLink>
+            </div>
           </template>
         </div>
         <NuxtLink class="tree-root" :to="wordUrl()">
@@ -91,6 +94,16 @@ function showDirectory() {
         </template>
         <NuxtLink v-else to="/login">登录后记录学习进度 <ChevronRight :size="14" /></NuxtLink>
       </div>
+
+      <section v-if="showBranches" class="branch-panel" aria-label="全部枝干">
+        <article v-for="trunk in tree.trunks" :key="'p'+trunk.id">
+          <h3>{{ trunk.name }}<small>{{ trunk.branches.length }} 个枝干</small></h3>
+          <NuxtLink v-for="b in trunk.branches" :key="'p'+b.id" :to="wordUrl(trunk.id, b.id)" class="branch-pill">
+            {{ b.name }} <small>{{ b.total }} 词</small>
+          </NuxtLink>
+          <p v-if="!trunk.branches.length" class="empty">暂无枝干</p>
+        </article>
+      </section>
 
       <section ref="directory" class="index-block" tabindex="-1" aria-labelledby="index-title">
         <h2 id="index-title">词库目录</h2>
@@ -169,6 +182,13 @@ h1 { font-size:25px;line-height:1.15;letter-spacing:.08em }
 .sprig { max-width:16%;min-height:38px;padding:6px 14px;font-size:14px;color:#fffde5;background:#163f36e6;backdrop-filter:blur(8px) }
 .sprig svg { color:#def398;flex-shrink:0 }
 .sprig span { overflow:hidden;text-overflow:ellipsis }
+/* 枝干不再只画前两个：每个主干一个枝干簇，全部枝干都在树上，按容器宽度自动换行 */
+.sprig-cluster { position:absolute;display:flex;flex-wrap:wrap;gap:5px;width:clamp(120px,13cqw,190px);z-index:2 }
+.sprig-cluster[data-parent="1"] { left:15%;top:41% }
+.sprig-cluster[data-parent="2"] { left:37%;top:8% }
+.sprig-cluster[data-parent="3"] { left:79%;top:30% }
+.sprig-cluster .sprig { position:relative;transform:none;max-width:none;min-height:30px;padding:4px 9px;font-size:12px }
+.sprig-cluster .sprig:hover,.sprig-cluster .sprig:focus-visible { transform:translateY(-2px) }
 .status-line { font-size:14px;border-radius:0 0 23px 23px;border-top:0;color:var(--muted) }
 .status-line span { gap:6px }.status-line b { color:var(--ink) }
 .status-line a,.status-line span:first-child { color:var(--leaf) }
@@ -185,6 +205,14 @@ progress { accent-color:var(--leaf);width:120px;height:8px }
 .branch-row span { flex:1;overflow-wrap:anywhere }
 .branch-row svg:first-child { color:var(--leaf) }
 .first-import { gap:4px;padding:15px;color:var(--leaf);font-weight:600 }
+/* 「全部枝干」面板：树上位置有限，这里按主干分组完整列出（手机上替代被隐藏的枝干簇） */
+.branch-panel { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px }
+.branch-panel article { background:var(--paper);border:1px solid var(--rule);border-radius:18px;padding:14px }
+.branch-panel h3 { display:flex;align-items:baseline;gap:8px;font-size:16px;margin-bottom:10px;font-weight:700 }
+.branch-panel h3 small { font-size:12px;color:var(--muted);font-weight:400 }
+.branch-pill { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;font-size:14px;overflow-wrap:anywhere }
+.branch-pill:hover { color:var(--leaf);background:color-mix(in srgb,var(--leaf) 7%,transparent) }
+.branch-pill small,.branch-panel .empty { font-size:12px;color:var(--muted);flex:none }
 .waiting,.load-error { padding:54px;background:var(--paper);border-radius:0 0 20px 20px;text-align:center }
 .load-error button { text-decoration:underline }
 @media (max-width:850px) {
@@ -213,11 +241,10 @@ progress { accent-color:var(--leaf);width:120px;height:8px }
   .book strong { font-size:16px;letter-spacing:0;margin:0 }
   .book small { font-size:12px }
   .tree-root { font-size:14px;padding:12px 16px }
-  .sprig { max-width:28%;padding:7px 9px;min-height:36px;font-size:12px }
-  .sprig svg { display:none }
-  .canopy .sprig[data-secondary] { display:none }
-  .canopy .sprig[data-parent="2"] { left:50%!important;top:13%!important }
-  .canopy .sprig[data-parent="1"],.canopy .sprig[data-parent="3"] { top:29%!important }
+  /* 手机上枝干簇会挤爆横幅：隐藏它，用「全部枝干」面板完整列出 */
+  .sprig-cluster { display:none }
+  .branch-panel { grid-template-columns:1fr;gap:9px;margin-top:12px }
+  .branch-panel article { padding:12px;border-radius:14px }
   .status-line { font-size:12px;gap:7px }
   .status-line progress { flex:1;min-width:40%;height:6px }
   .catalog { grid-template-columns:1fr }
