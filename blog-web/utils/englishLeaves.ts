@@ -26,9 +26,11 @@ export interface LeafLayout {
   clusters: LeafClusterLayout[]
 }
 
+/** 词库很多时，仍然直接画成单片叶子（可直达家族页）的家族数量 */
+export const LEAF_DIRECT_MAX = 8
 /** 超过这个数量后叶片缩小、排得更紧（9–20） */
 export const LEAF_DENSE_FROM = 9
-/** 超过这个数量不再逐片绘制，改为叶簇聚合（21+） */
+/** 超过这个数量开始出现叶簇（21+） */
 export const LEAF_CLUSTER_FROM = 21
 /** 每个叶簇最多包含的词库数量 */
 export const LEAF_CLUSTER_SIZE = 8
@@ -66,54 +68,68 @@ function seeded(seed: number) {
   }
 }
 
+type Slot =
+  | { kind: 'leaf'; branch: EnglishBranch }
+  | { kind: 'cluster'; branches: EnglishBranch[] }
+
 /**
- * 把某个主干的枝干（词库）排布成叶片或叶簇。
- * 坐标是树图容器的百分比，确定性算法（同一主干每次刷新位置一致，不依赖数据库坐标）。
+ * 把某个主干的枝干（家族词库）排布成叶片或叶簇。
+ * - 0 词的枝干不画叶子（点了只会进空词库），仍保留在「全部词库」面板里标「待补充」；
+ * - 词库多时按词数从多到少取前 8 个家族保持单片叶子可直达，其余每 8 个聚成一个叶簇；
+ * - 坐标是树图容器的百分比，确定性算法（同一主干每次刷新位置一致，不依赖数据库坐标）。
  */
 export function layoutLeaves(branches: EnglishBranch[], trunkId: number, trunkName: string): LeafLayout {
-  if (!branches.length) return { leaves: [], clusters: [] }
+  const populated = branches.filter(branch => branch.total > 0)
+  if (!populated.length) return { leaves: [], clusters: [] }
+  const ranked = [...populated].sort((a, b) => b.total - a.total || a.id - b.id)
   const [cx, cy, rx, ry] = CROWN_ZONES[trunkId] ?? FALLBACK_ZONE
-  const random = seeded(trunkId * 131 + branches.length)
+  const random = seeded(trunkId * 131 + ranked.length)
   const phase = random() * Math.PI * 2
   const golden = 2.399963229728653
+  const dense = ranked.length >= LEAF_DENSE_FROM
 
-  if (branches.length < LEAF_CLUSTER_FROM) {
-    const dense = branches.length >= LEAF_DENSE_FROM
-    const leaves: LeafNodeLayout[] = branches.map((branch, index) => {
-      const radius = Math.sqrt((index + 0.5) / branches.length)
-      const angle = index * golden + phase
-      const jitter = 0.88 + random() * 0.24
-      const seed = hash(branch.name + ':' + branch.id)
-      return {
-        branch,
+  const slots: Slot[] = []
+  if (ranked.length < LEAF_CLUSTER_FROM) {
+    for (const branch of ranked) slots.push({ kind: 'leaf', branch })
+  } else {
+    for (const branch of ranked.slice(0, LEAF_DIRECT_MAX)) slots.push({ kind: 'leaf', branch })
+    for (let i = LEAF_DIRECT_MAX; i < ranked.length; i += LEAF_CLUSTER_SIZE) {
+      slots.push({ kind: 'cluster', branches: ranked.slice(i, i + LEAF_CLUSTER_SIZE) })
+    }
+  }
+
+  const leaves: LeafNodeLayout[] = []
+  const clusters: LeafClusterLayout[] = []
+  slots.forEach((slot, index) => {
+    // 所有节点（独立叶片 + 叶簇）共用一条黄金角螺旋：前 8 片叶在内圈，叶簇落在外圈
+    const radius = Math.sqrt((index + 0.5) / slots.length)
+    const angle = index * golden + phase
+    const jitter = 0.9 + random() * 0.2
+    const x = Math.round(clamp(cx + Math.cos(angle) * radius * rx * jitter, 4, 96) * 10) / 10
+    const y = Math.round(clamp(cy + Math.sin(angle) * radius * ry * jitter, 6, 94) * 10) / 10
+    if (slot.kind === 'leaf') {
+      const seed = hash(slot.branch.name + ':' + slot.branch.id)
+      leaves.push({
+        branch: slot.branch,
         trunkId,
         trunkName,
-        x: Math.round(clamp(cx + Math.cos(angle) * radius * rx * jitter, 4, 96) * 10) / 10,
-        y: Math.round(clamp(cy + Math.sin(angle) * radius * ry * jitter, 6, 94) * 10) / 10,
+        x,
+        y,
         rotation: Math.round((seed % 72) - 36),
         size: dense ? 18 : 24,
         tone: (seed % 3) as 0 | 1 | 2
-      }
-    })
-    return { leaves, clusters: [] }
-  }
-
-  const clusters: LeafClusterLayout[] = []
-  const total = Math.ceil(branches.length / LEAF_CLUSTER_SIZE)
-  for (let i = 0; i < branches.length; i += LEAF_CLUSTER_SIZE) {
-    const group = branches.slice(i, i + LEAF_CLUSTER_SIZE)
-    const index = clusters.length
-    const radius = Math.sqrt((index + 0.5) / total)
-    const angle = index * golden + phase
-    clusters.push({
-      key: `cluster-${trunkId}-${index}`,
-      trunkId,
-      trunkName,
-      x: Math.round(clamp(cx + Math.cos(angle) * radius * rx, 5, 95) * 10) / 10,
-      y: Math.round(clamp(cy + Math.sin(angle) * radius * ry, 7, 93) * 10) / 10,
-      rotation: Math.round((random() - 0.5) * 30),
-      branches: group
-    })
-  }
-  return { leaves: [], clusters }
+      })
+    } else {
+      clusters.push({
+        key: `cluster-${trunkId}-${clusters.length}`,
+        trunkId,
+        trunkName,
+        x,
+        y,
+        rotation: Math.round((random() - 0.5) * 30),
+        branches: slot.branches
+      })
+    }
+  })
+  return { leaves, clusters }
 }

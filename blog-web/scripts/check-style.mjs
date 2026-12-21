@@ -410,6 +410,8 @@ check('英语树（2026-12-21）：导航入口 / 树页 / 单词页 / 后台管
   const leafLayout = norm(read('utils/englishLeaves.ts'))
   must(leafLayout, 'CROWN_ZONES', '叶片按主干树冠区域分布（左冠 / 顶部 / 右冠）')
   must(leafLayout, 'LEAF_CLUSTER_FROM', '词库过多时自动聚合成叶簇')
+  must(leafLayout, 'LEAF_DIRECT_MAX', '词库多时仍保留前 8 个家族单片可直达')
+  must(leafLayout, 'branch.total > 0', '0 词家族不画叶子（避免点了进空词库）')
   const leafNode = norm(read('components/english/LeafNode.vue'))
   must(leafNode, '@focus="onFocus"', '键盘 Tab 聚焦也能显示叶片名称')
   must(leafNode, "pointer === 'touch'", '移动端首触显示信息、再触进入词库')

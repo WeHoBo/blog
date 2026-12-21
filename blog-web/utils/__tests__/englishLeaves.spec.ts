@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { EnglishBranch } from '../english'
-import { LEAF_CLUSTER_FROM, LEAF_CLUSTER_SIZE, layoutLeaves } from '../englishLeaves'
+import { LEAF_CLUSTER_FROM, LEAF_CLUSTER_SIZE, LEAF_DIRECT_MAX, layoutLeaves } from '../englishLeaves'
 
 function branches(count: number): EnglishBranch[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -14,6 +14,18 @@ function branches(count: number): EnglishBranch[] {
 
 it('returns nothing for an empty trunk', () => {
   expect(layoutLeaves([], 1, '考研词汇')).toEqual({ leaves: [], clusters: [] })
+})
+
+it('does not draw leaves for zero-word branches', () => {
+  const list: EnglishBranch[] = [
+    { id: 1, trunkId: 1, name: '空的', total: 0, mastered: 0 },
+    { id: 2, trunkId: 1, name: '有词', total: 3, mastered: 0 },
+    { id: 3, trunkId: 1, name: '也是空的', total: 0, mastered: 0 }
+  ]
+  const { leaves, clusters } = layoutLeaves(list, 1, '考研词汇')
+  expect(clusters).toEqual([])
+  expect(leaves.map(l => l.branch.id)).toEqual([2])
+  expect(layoutLeaves(list.filter(b => !b.total), 1, '考研词汇')).toEqual({ leaves: [], clusters: [] })
 })
 
 it('draws up to 8 branches as independent full-size leaves', () => {
@@ -37,19 +49,21 @@ it('shrinks leaves for 9–20 branches but keeps them independent', () => {
   expect(leaves.every(l => l.size === 18)).toBe(true)
 })
 
-it('clusters branches above the threshold and covers every branch', () => {
+it('keeps the top 8 families directly clickable and clusters the rest', () => {
   const input = branches(LEAF_CLUSTER_FROM)
   const { leaves, clusters } = layoutLeaves(input, 3, '六级词汇')
-  expect(leaves).toEqual([])
-  expect(clusters).toHaveLength(Math.ceil(input.length / LEAF_CLUSTER_SIZE))
+  expect(leaves).toHaveLength(LEAF_DIRECT_MAX)
+  expect(clusters).toHaveLength(Math.ceil((input.length - LEAF_DIRECT_MAX) / LEAF_CLUSTER_SIZE))
+  // 词数最多的家族留在单片叶子里（20 词 = id 21）
+  expect(leaves[0].branch.id).toBe(input.length)
   expect(clusters.every(c => c.branches.length <= LEAF_CLUSTER_SIZE)).toBe(true)
-  const ids = clusters.flatMap(c => c.branches.map(b => b.id)).sort((a, b) => a - b)
-  expect(ids).toEqual(input.map(b => b.id))
-  for (const cluster of clusters) {
-    expect(cluster.x).toBeGreaterThanOrEqual(5)
-    expect(cluster.x).toBeLessThanOrEqual(95)
-    expect(cluster.y).toBeGreaterThanOrEqual(7)
-    expect(cluster.y).toBeLessThanOrEqual(93)
+  const ids = [...leaves.map(l => l.branch.id), ...clusters.flatMap(c => c.branches.map(b => b.id))]
+  expect(ids.sort((a, b) => a - b)).toEqual(input.map(b => b.id))
+  for (const node of [...leaves, ...clusters]) {
+    expect(node.x).toBeGreaterThanOrEqual(4)
+    expect(node.x).toBeLessThanOrEqual(96)
+    expect(node.y).toBeGreaterThanOrEqual(6)
+    expect(node.y).toBeLessThanOrEqual(94)
   }
 })
 

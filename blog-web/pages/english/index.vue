@@ -227,8 +227,8 @@ function showDirectory() {
       <section v-if="showBranches" class="branch-panel" aria-label="全部词库">
         <article v-for="trunk in tree.trunks" :key="'p'+trunk.id">
           <h3>{{ trunk.name }}<small>{{ trunk.branches.length }} 个词库</small></h3>
-          <NuxtLink v-for="b in trunk.branches" :key="'p'+b.id" :to="wordUrl(trunk.id, b.id)" class="branch-pill">
-            {{ b.name }} <small>{{ b.total }} 词</small>
+          <NuxtLink v-for="b in trunk.branches" :key="'p'+b.id" :to="wordUrl(trunk.id, b.id)" class="branch-pill" :class="{ 'is-empty': !b.total }">
+            {{ b.name }} <small>{{ b.total ? b.total + ' 词' : '待补充' }}</small>
           </NuxtLink>
           <p v-if="!trunk.branches.length" class="empty">暂无词库</p>
         </article>
@@ -241,8 +241,8 @@ function showDirectory() {
             <NuxtLink :to="wordUrl(trunk.id)" class="catalog-head">
               <strong>{{ trunk.name }}</strong><span>{{ trunk.total }} 词</span><ArrowUpRight :size="17" />
             </NuxtLink>
-            <NuxtLink v-for="branch in trunk.branches" :key="branch.id" :to="wordUrl(trunk.id, branch.id)" class="branch-row">
-              <Leaf :size="14" /><span>{{ branch.name }}</span><small>{{ branch.total }} 词</small><ChevronRight :size="14" />
+            <NuxtLink v-for="branch in trunk.branches" :key="branch.id" :to="wordUrl(trunk.id, branch.id)" class="branch-row" :class="{ 'is-empty': !branch.total }">
+              <Leaf :size="14" /><span>{{ branch.name }}</span><small>{{ branch.total ? branch.total + ' 词' : '待补充' }}</small><ChevronRight :size="14" />
             </NuxtLink>
             <p v-if="!trunk.branches.length" class="empty">暂无词库</p>
           </article>
@@ -352,6 +352,7 @@ progress { accent-color:var(--leaf);width:120px;height:8px }
 .branch-row { font-size:14px }
 .branch-row span { flex:1;overflow-wrap:anywhere }
 .branch-row svg:first-child { color:var(--leaf) }
+.branch-pill.is-empty,.branch-row.is-empty { opacity:.55 }
 .first-import { gap:4px;padding:15px;color:var(--leaf);font-weight:600 }
 /* 「全部词库」面板：树上位置有限，这里按主干分组完整列出（手机上也是完整入口） */
 .branch-panel { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px }
