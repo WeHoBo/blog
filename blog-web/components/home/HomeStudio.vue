@@ -159,9 +159,9 @@
                 <div v-for="i in 3" :key="i" class="st-skel-card"></div>
               </div>
               <template v-else-if="loopItems.length">
-                <div class="st-loop" @mouseenter="hovering = true" @mouseleave="hovering = false" @focusin="focusWithin = true" @focusout="focusWithin = false">
-                  <div class="st-stack">
-                    <div class="st-stack__stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+                <div class="st-loop" role="region" aria-label="精选文章轮播" @pointerenter="hovering = $event.pointerType === 'mouse'" @pointerleave="hovering = false" @focusin="focusWithin = true" @focusout="focusWithin = false">
+                  <div class="st-stack" :class="{ 'is-pair': loopItems.length === 2, 'has-depth': loopItems.length >= 5 }">
+                    <div class="st-stack__stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd" @touchcancel="touchStart = null">
                       <div v-for="(item, i) in loopItems" :key="item.key" class="st-stack__item" :class="'is-' + stackPos(i)"
                         :aria-hidden="stackPos(i) !== 'center' || undefined" :inert="stackPos(i) === 'hidden' || undefined">
                         <!-- 精品系列卡：点进系列落地页，轮播里排精品文章前面 -->
@@ -212,7 +212,7 @@
                           </div>
                         </article>
                         <!-- 侧边卡整张可点：切到中间（不触达卡片里的链接） -->
-                        <button v-if="stackPos(i) === 'left' || stackPos(i) === 'right'" type="button" class="st-stack__hit"
+                        <button v-if="stackPos(i) !== 'center' && stackPos(i) !== 'hidden'" type="button" class="st-stack__hit"
                           tabindex="-1" aria-hidden="true" @click="goTo(i)"></button>
                       </div>
                     </div>
@@ -223,10 +223,11 @@
                       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
                     </button>
                   </div>
-                </div>
-                <div v-if="looping" class="st-loop__dots" role="group" aria-label="精选文章轮播">
-                  <button v-for="(item, i) in loopItems" :key="item.key" type="button" class="st-loop__dot" :class="{ 'is-on': i === activeIndex }"
-                    :aria-label="loopLabel(item, i)" :aria-pressed="i === activeIndex" @click="goTo(i)"></button>
+                  <div v-if="looping" class="st-loop__dots" role="group" aria-label="选择精选内容">
+                    <button v-for="i in visibleDots" :key="loopItems[i].key" type="button" class="st-loop__dot" :class="{ 'is-on': i === activeIndex }"
+                      :aria-label="loopLabel(loopItems[i], i)" :aria-pressed="i === activeIndex" @click="goTo(i)"></button>
+                    <span v-if="loopItems.length > DOT_LIMIT" class="st-loop__count">{{ activeIndex + 1 }} / {{ loopItems.length }}</span>
+                  </div>
                 </div>
               </template>
               <p v-else class="st-blank">还没有标记为「精品」的文章或系列</p>
@@ -429,10 +430,7 @@ const seriesList = computed<any[]>(() => props.series || [])
  */
 const loopItems = computed<CarouselItem[]>(() => buildCarouselItems(seriesList.value, props.featured.records))
 
-/* 轮播（iOS 后台堆叠）：中间 1 张主卡，左右各 1 张缩小叠在后方；每 AUTO_MS 切下一张，首尾循环。
-   每张卡的偏移按「环形相对位置」计算：0 主卡、-1 左侧、+1 右侧、其余隐藏；
-   切换时只靠 transform / opacity 过渡，不需要复制卡片，也不会有瞬移复位。
-   非主卡都 inert + aria-hidden，键盘与读屏只读到当前主卡；左右切换按钮与圆点、触屏左右滑动均可切卡。 */
+/* 环形堆叠：主卡、左右近卡、左右远卡。仅主卡的内容可以聚焦；侧卡仅用于切换。 */
 const AUTO_MS = 4000
 const active = ref(0)
 /** 悬停或焦点在轮播内时暂停自动播放（分两个状态，避免鼠标移出但焦点仍在卡片上时误恢复） */
@@ -450,7 +448,14 @@ function loopLabel(item: CarouselItem, i: number) {
     ? `第 ${i + 1} 个：系列 ${item.series.name}`
     : `第 ${i + 1} 篇：${item.article.title}`
 }
-/** 环形相对偏移：0 主卡，-1 左侧，+1 右侧，其余超出堆叠 */
+// 长列表只展示当前项附近的圆点，按钮仍按原始索引跳转。
+const DOT_LIMIT = 7
+const visibleDots = computed(() => {
+  const count = Math.min(DOT_LIMIT, loopItems.value.length)
+  const first = Math.max(0, Math.min(activeIndex.value - Math.floor(count / 2), loopItems.value.length - count))
+  return Array.from({ length: count }, (_, i) => first + i)
+})
+/** 取最短的有符号环形距离，跨越首尾时相邻卡仍然只移动一层。 */
 function stackOffset(i: number) {
   const n = loopItems.value.length
   if (n <= 1) return 0
@@ -461,7 +466,12 @@ function stackOffset(i: number) {
 }
 function stackPos(i: number) {
   const d = stackOffset(i)
-  return d === 0 ? 'center' : d === -1 ? 'left' : d === 1 ? 'right' : 'hidden'
+  if (d === 0) return 'center'
+  if (d === -1) return 'left'
+  if (d === 1) return 'right'
+  // 四张时 ±2 指向同一条内容，只保留左右近卡，避免单侧多出一层。
+  if (loopItems.value.length >= 5 && Math.abs(d) === 2) return d < 0 ? 'far-left' : 'far-right'
+  return 'hidden'
 }
 function advance(step: number) {
   const n = loopItems.value.length
@@ -476,7 +486,7 @@ function startAuto() {
   if (typeof window === 'undefined' || !looping.value) return
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   autoTimer = setInterval(() => {
-    if (hovering.value || focusWithin.value || document.hidden) return
+    if (hovering.value || focusWithin.value || touchStart.value || document.hidden) return
     advance(1)
   }, AUTO_MS)
 }
@@ -505,13 +515,17 @@ function goTo(i: number) {
   active.value = i
   startAuto()
 }
-let touchX = 0
+const touchStart = shallowRef<Touch | null>(null)
 function onTouchStart(e: TouchEvent) {
-  touchX = e.changedTouches[0]?.clientX ?? 0
+  touchStart.value = e.touches.length === 1 ? e.touches[0] : null
 }
 function onTouchEnd(e: TouchEvent) {
-  const dx = (e.changedTouches[0]?.clientX ?? 0) - touchX
-  if (Math.abs(dx) < 36) return
+  const from = touchStart.value
+  touchStart.value = null
+  const to = e.changedTouches[0]
+  if (!from || !to || from.identifier !== to.identifier) return
+  const dx = to.clientX - from.clientX
+  if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(to.clientY - from.clientY)) return
   if (dx < 0) next()
   else prev()
 }
@@ -1027,38 +1041,75 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .95rem;
 }
-/* 精选文章轮播（只放精品）：iOS 后台堆叠——中间 1 张主卡，左右各 1 张缩小叠在后方 */
-.st-loop {
-  --gap: .95rem;
+/* 卡宽 × (平移比例 + 缩放比例 / 2) < 50%，远卡外沿保留圆角和阴影。 */
+.st-loop { position: relative; isolation: isolate; }
+.st-stack {
+  --near-x: 39%;
+  --far-x: 49%;
+  --spring: cubic-bezier(.22, 1.23, .36, 1);
   position: relative;
-  overflow: hidden;
-  margin: -.25rem calc(var(--gap) * -.5) -.75rem;
-  padding: .25rem calc(var(--gap) * .5) .75rem;
 }
-.st-stack { position: relative; }
-.st-stack__stage { display: grid; }
+.st-stack.has-depth { --near-x: 30%; }
+.st-stack__stage { display: grid; grid-template-columns: minmax(0, 1fr); touch-action: pan-y pinch-zoom; }
 .st-stack__item {
+  position: relative;
   grid-area: 1 / 1;
   justify-self: center;
-  align-self: stretch;
-  width: 60%;
+  width: 56%;
   min-width: 0;
-  transform-origin: center center;
-  transition: transform .55s cubic-bezier(.4, 0, .2, 1), opacity .45s ease, filter .45s ease;
-  will-change: transform, opacity;
+  border-radius: 1.15rem;
+  transform: translateX(var(--x, 0%)) scale(var(--scale, 1));
+  transition: transform .58s var(--spring), opacity .32s ease, box-shadow .38s ease;
 }
-.st-stack__item .st-card { height: 100%; }
-.st-stack__item.is-center { z-index: 2; transform: translateX(0) scale(1); opacity: 1; filter: none; }
-.st-stack__item.is-left { z-index: 1; cursor: pointer; transform: translateX(-68%) scale(.84); opacity: .78; filter: saturate(.9); }
-.st-stack__item.is-right { z-index: 1; cursor: pointer; transform: translateX(68%) scale(.84); opacity: .78; filter: saturate(.9); }
-.st-stack__item.is-hidden { z-index: 0; pointer-events: none; transform: translateX(0) scale(.7); opacity: 0; filter: none; }
+.st-stack__item .st-card { height: 100%; border-radius: inherit; box-shadow: none; transition: filter .38s ease; }
+.st-stack__item .st-card:hover { transform: none; }
+.st-stack__item .st-card__cover { aspect-ratio: 16 / 9; }
+.st-stack__item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(var(--shade-dir, 90deg), transparent, rgb(15 23 42 / .35)), var(--st-card);
+  opacity: var(--veil, 0);
+  transition: opacity .35s ease;
+}
+.st-stack__item.is-center {
+  z-index: 3;
+  box-shadow: 0 3px 8px rgb(15 23 42 / .08), 0 16px 32px -14px rgb(15 23 42 / .32);
+}
+.st-stack__item.is-left { --x: calc(-1 * var(--near-x)); }
+.st-stack__item.is-right { --x: var(--near-x); }
+.st-stack__item.is-far-left { --x: calc(-1 * var(--far-x)); }
+.st-stack__item.is-far-right { --x: var(--far-x); }
+.st-stack__item:is(.is-right, .is-far-right) { --shade-dir: 270deg; }
+.st-stack__item:is(.is-left, .is-right) {
+  z-index: 2;
+  --scale: .86;
+  --veil: .21;
+  box-shadow: 0 8px 24px -6px rgb(15 23 42 / .24);
+}
+.st-stack__item:is(.is-far-left, .is-far-right) {
+  z-index: 1;
+  --scale: .74;
+  --veil: .43;
+  box-shadow: 0 6px 18px -5px rgb(15 23 42 / .18);
+}
+.st-stack__item:is(.is-left, .is-right) .st-card { filter: saturate(.88) blur(.4px); }
+.st-stack__item:is(.is-far-left, .is-far-right) .st-card { filter: saturate(.76) blur(1.2px); }
+.st-stack.is-pair .is-center { --x: -12%; }
+.st-stack.is-pair .is-right { --x: 38%; }
+.st-stack__item.is-hidden { z-index: 0; pointer-events: none; --scale: .64; opacity: 0; }
+@media (hover: hover) {
+  .st-stack__item:has(.st-stack__hit:hover)::after { opacity: .08; }
+}
 .st-stack__hit {
   position: absolute;
   inset: 0;
   z-index: 3;
   padding: 0;
   border: 0;
-  border-radius: 1rem;
+  border-radius: inherit;
   background: transparent;
   cursor: pointer;
 }
@@ -1074,8 +1125,11 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   border-radius: 999px;
   border: 1px solid var(--st-line);
   background: var(--st-card);
+  background: color-mix(in srgb, var(--st-card) 87%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   color: var(--st-ink);
-  box-shadow: 0 8px 20px -10px rgb(15 23 42 / .45);
+  box-shadow: 0 2px 9px rgb(15 23 42 / .14);
   transform: translateY(-50%);
   cursor: pointer;
   transition: transform .18s ease, background-color .18s ease, color .18s ease, border-color .18s ease;
@@ -1086,17 +1140,21 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
 .st-stack__nav:active { transform: translateY(-50%) scale(.96); }
 .st-stack__nav:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .st-stack__nav svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.st-loop__dots { display: flex; justify-content: center; gap: .38rem; margin-top: .75rem; }
+.st-loop__dots { display: flex; align-items: center; justify-content: center; margin-top: .7rem; }
 .st-loop__dot {
-  width: .42rem; height: .42rem; padding: 0; border: 0; border-radius: 999px;
-  background: #d3dae6; cursor: pointer;
-  transition: width .25s ease, background-color .25s ease;
+  display: grid; place-items: center;
+  width: 1.5rem; height: 1.75rem; padding: 0; border: 0; border-radius: 999px;
+  background: transparent; cursor: pointer;
 }
-.st-loop__dot.is-on { width: 1.2rem; background: hsl(var(--ph) 78% 55%); }
-.st-loop__dot:hover:not(.is-on) { background: #b9c3d3; }
-.st-loop__dot:focus-visible { outline: 2px solid hsl(var(--ph) 78% 55%); outline-offset: 2px; }
-.dark .st-loop__dot { background: rgb(255 255 255 / .18); }
-.dark .st-loop__dot.is-on { background: hsl(var(--ph) 72% 60%); }
+.st-loop__dot::before {
+  content: ''; width: .42rem; height: .42rem; border-radius: inherit;
+  background: var(--st-muted); opacity: .42;
+  transition: width .25s ease, opacity .25s ease, background-color .25s ease;
+}
+.st-loop__dot.is-on::before { width: 1.15rem; opacity: 1; background: hsl(var(--ph) 78% 55%); }
+.st-loop__dot:hover::before { opacity: 1; }
+.st-loop__dot:focus-visible { outline: 2px solid hsl(var(--ph) 78% 55%); }
+.st-loop__count { margin-left: .5rem; min-width: 7ch; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--st-sub); }
 .st-card {
   display: flex;
   flex-direction: column;
@@ -1597,7 +1655,8 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   .st-skel-row, .st-skel-card { animation: none; }
   .st-card, .st-btn, .st-promo, .st-card__cover img { transition: none; }
   .st-live i { animation: none; }
-  .st-stack__item, .st-stack__nav { transition: none; }
+  .st-stack__item, .st-stack__item::after, .st-stack__item .st-card,
+  .st-stack__nav, .st-loop__dot::before { transition: none; }
 }
 
 /* ============ 响应式 ============ */
@@ -1611,12 +1670,15 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-stats > :last-child { grid-column: 1 / -1; }
   .st-feature-grid { grid-template-columns: minmax(0, 1fr); }
-  .st-stack__item { width: 78%; }
-  .st-stack__item.is-left { transform: translateX(-46%) scale(.8); }
-  .st-stack__item.is-right { transform: translateX(46%) scale(.8); }
-  .st-stack__nav { width: 2.1rem; height: 2.1rem; }
-  .st-stack__nav.is-prev { left: .1rem; }
-  .st-stack__nav.is-next { right: .1rem; }
+  .st-stack { --near-x: 24%; --far-x: 30.5%; }
+  .st-stack.has-depth { --near-x: 17%; }
+  .st-stack__item { width: 72%; border-radius: 1rem; }
+  .st-stack.is-pair .is-center { --x: -7%; }
+  .st-stack.is-pair .is-right { --x: 24%; }
+  .st-stack__nav { width: 2.25rem; height: 2.25rem; }
+  .st-stack__nav.is-prev { left: 0; }
+  .st-stack__nav.is-next { right: 0; }
+  .st-loop__dot { width: min(1.5rem, 7vw); }
   .st-series-item__head { flex-wrap: wrap; }
   .st-series-toggle { margin-left: 6.15rem; }
   .st-row { flex-wrap: wrap; gap: .6rem .7rem; }
