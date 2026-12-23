@@ -159,59 +159,69 @@
                 <div v-for="i in 3" :key="i" class="st-skel-card"></div>
               </div>
               <template v-else-if="loopItems.length">
-                <div class="st-loop" @mouseenter="paused = true" @mouseleave="paused = false" @focusin="paused = true" @focusout="paused = false">
-                  <div class="st-loop__track" :class="{ 'is-anim': animating }" :style="trackStyle" @transitionend="onTrackEnd">
-                    <template v-for="(item, i) in loopCards" :key="item.key + ':' + i">
-                      <!-- 精品系列卡：点进系列落地页，轮播里排精品文章前面 -->
-                      <article v-if="item.kind === 'series'" class="st-card st-card--series st-loop__item"
-                        :aria-hidden="i >= loopItems.length || undefined" :inert="i >= loopItems.length || undefined">
-                        <NuxtLink :to="seriesPath(item.series)" class="st-card__cover" :aria-label="item.series.name">
-                          <img v-if="seriesCover(item.series, 640)" :src="seriesCover(item.series, 640)" alt="" loading="lazy" decoding="async" @error="markSeriesCoverFailed(item.series)" />
-                          <span v-else class="st-fallback st-fallback--lg" :style="seriesFallbackStyle(item.series)">{{ item.series.name }}</span>
-                          <span class="st-badge st-badge--series">系列 · {{ item.series.count || 0 }} 篇</span>
-                          <span class="st-badge st-badge--pin">
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
-                            精品系列
-                          </span>
-                        </NuxtLink>
-                        <div class="st-card__body">
-                          <h3><NuxtLink :to="seriesPath(item.series)">{{ item.series.name }}</NuxtLink></h3>
-                          <p v-if="item.series.description" class="st-card__excerpt">{{ item.series.description }}</p>
-                          <div class="st-card__meta">
-                            <span class="st-meta-item">共 {{ item.series.count || 0 }} 篇 · 查看系列目录</span>
-                            <NuxtLink :to="seriesPath(item.series)" class="st-arrow" aria-label="查看系列" tabindex="-1">
-                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                            </NuxtLink>
-                          </div>
-                        </div>
-                      </article>
-                      <!-- 精品文章卡 -->
-                      <article v-else class="st-card st-loop__item"
-                        :aria-hidden="i >= loopItems.length || undefined" :inert="i >= loopItems.length || undefined">
-                        <NuxtLink :to="articlePath(item.article)" class="st-card__cover" :aria-label="item.article.title">
-                          <img v-if="coverOf(item.article, 640)" :src="coverOf(item.article, 640)" alt="" loading="lazy" decoding="async" @error="markFailed(item.article)" />
-                          <span v-else class="st-fallback st-fallback--lg" :style="fallbackStyle(item.article)">{{ item.article.categoryName || siteName }}</span>
-                          <span v-if="item.article.categoryName" class="st-badge st-badge--cat" :style="{ background: catTone(item.article.categoryName).bg }">{{ item.article.categoryName }}</span>
-                          <span v-if="item.article.isFeatured" class="st-badge st-badge--pin">
-                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
-                            精品
-                          </span>
-                        </NuxtLink>
-                        <div class="st-card__body">
-                          <h3><NuxtLink :to="articlePath(item.article)">{{ item.article.title }}</NuxtLink></h3>
-                          <p v-if="item.article.snippet || item.article.summary" class="st-card__excerpt">{{ item.article.snippet || item.article.summary }}</p>
-                          <div class="st-card__meta">
-                            <span v-if="minutesOf(item.article)" class="st-meta-item">
-                              <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                              {{ minutesOf(item.article) }} 分钟阅读<span v-if="item.article.wordCount"> · {{ item.article.wordCount }} 字</span>
+                <div class="st-loop" @mouseenter="hovering = true" @mouseleave="hovering = false" @focusin="focusWithin = true" @focusout="focusWithin = false">
+                  <div class="st-stack">
+                    <div class="st-stack__stage" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+                      <div v-for="(item, i) in loopItems" :key="item.key" class="st-stack__item" :class="'is-' + stackPos(i)"
+                        :aria-hidden="stackPos(i) !== 'center' || undefined" :inert="stackPos(i) === 'hidden' || undefined">
+                        <!-- 精品系列卡：点进系列落地页，轮播里排精品文章前面 -->
+                        <article v-if="item.kind === 'series'" class="st-card st-card--series" :inert="stackPos(i) !== 'center' || undefined">
+                          <NuxtLink :to="seriesPath(item.series)" class="st-card__cover" :aria-label="item.series.name">
+                            <img v-if="seriesCover(item.series, 640)" :src="seriesCover(item.series, 640)" alt="" loading="lazy" decoding="async" @error="markSeriesCoverFailed(item.series)" />
+                            <span v-else class="st-fallback st-fallback--lg" :style="seriesFallbackStyle(item.series)">{{ item.series.name }}</span>
+                            <span class="st-badge st-badge--series">系列 · {{ item.series.count || 0 }} 篇</span>
+                            <span class="st-badge st-badge--pin">
+                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
+                              精品系列
                             </span>
-                            <NuxtLink :to="articlePath(item.article)" class="st-arrow" aria-label="阅读全文" tabindex="-1">
-                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                            </NuxtLink>
+                          </NuxtLink>
+                          <div class="st-card__body">
+                            <h3><NuxtLink :to="seriesPath(item.series)">{{ item.series.name }}</NuxtLink></h3>
+                            <p v-if="item.series.description" class="st-card__excerpt">{{ item.series.description }}</p>
+                            <div class="st-card__meta">
+                              <span class="st-meta-item">共 {{ item.series.count || 0 }} 篇 · 查看系列目录</span>
+                              <NuxtLink :to="seriesPath(item.series)" class="st-arrow" aria-label="查看系列" tabindex="-1">
+                                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                              </NuxtLink>
+                            </div>
                           </div>
-                        </div>
-                      </article>
-                    </template>
+                        </article>
+                        <!-- 精品文章卡 -->
+                        <article v-else class="st-card" :inert="stackPos(i) !== 'center' || undefined">
+                          <NuxtLink :to="articlePath(item.article)" class="st-card__cover" :aria-label="item.article.title">
+                            <img v-if="coverOf(item.article, 640)" :src="coverOf(item.article, 640)" alt="" loading="lazy" decoding="async" @error="markFailed(item.article)" />
+                            <span v-else class="st-fallback st-fallback--lg" :style="fallbackStyle(item.article)">{{ item.article.categoryName || siteName }}</span>
+                            <span v-if="item.article.categoryName" class="st-badge st-badge--cat" :style="{ background: catTone(item.article.categoryName).bg }">{{ item.article.categoryName }}</span>
+                            <span v-if="item.article.isFeatured" class="st-badge st-badge--pin">
+                              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3c1.8 2.6 4 4.1 4 7.4 0 1-.3 1.9-.9 2.6.9-.2 1.6-.8 2.1-1.6.5 1 .8 2 .8 3.1 0 3.1-2.7 5.5-6 5.5s-6-2.4-6-5.5c0-2.6 1.5-4.3 2.6-5.6.2 1 .7 1.8 1.4 2.3C9.6 8.6 10.9 5.9 12 3Z" /></svg>
+                              精品
+                            </span>
+                          </NuxtLink>
+                          <div class="st-card__body">
+                            <h3><NuxtLink :to="articlePath(item.article)">{{ item.article.title }}</NuxtLink></h3>
+                            <p v-if="item.article.snippet || item.article.summary" class="st-card__excerpt">{{ item.article.snippet || item.article.summary }}</p>
+                            <div class="st-card__meta">
+                              <span v-if="minutesOf(item.article)" class="st-meta-item">
+                                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                                {{ minutesOf(item.article) }} 分钟阅读<span v-if="item.article.wordCount"> · {{ item.article.wordCount }} 字</span>
+                              </span>
+                              <NuxtLink :to="articlePath(item.article)" class="st-arrow" aria-label="阅读全文" tabindex="-1">
+                                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                              </NuxtLink>
+                            </div>
+                          </div>
+                        </article>
+                        <!-- 侧边卡整张可点：切到中间（不触达卡片里的链接） -->
+                        <button v-if="stackPos(i) === 'left' || stackPos(i) === 'right'" type="button" class="st-stack__hit"
+                          tabindex="-1" aria-hidden="true" @click="goTo(i)"></button>
+                      </div>
+                    </div>
+                    <button v-if="looping" type="button" class="st-stack__nav is-prev" aria-label="上一条" title="上一条" @click="prev()">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+                    </button>
+                    <button v-if="looping" type="button" class="st-stack__nav is-next" aria-label="下一条" title="下一条" @click="next()">
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+                    </button>
                   </div>
                 </div>
                 <div v-if="looping" class="st-loop__dots" role="group" aria-label="精选文章轮播">
@@ -419,60 +429,44 @@ const seriesList = computed<any[]>(() => props.series || [])
  */
 const loopItems = computed<CarouselItem[]>(() => buildCarouselItems(seriesList.value, props.featured.records))
 
-/* 轮播：一屏 loopPer 张（桌面 3 / 平板 2 / 手机 1），每 AUTO_MS 左移一张；
-   头部复制 loopPer 张接在末尾，走完一轮后无过渡瞬移回 0，得到 A→B→C→D→A 的无缝循环。
-   复制出来的头部卡片带 inert + aria-hidden，键盘与读屏不会重复访问。 */
+/* 轮播（iOS 后台堆叠）：中间 1 张主卡，左右各 1 张缩小叠在后方；每 AUTO_MS 切下一张，首尾循环。
+   每张卡的偏移按「环形相对位置」计算：0 主卡、-1 左侧、+1 右侧、其余隐藏；
+   切换时只靠 transform / opacity 过渡，不需要复制卡片，也不会有瞬移复位。
+   非主卡都 inert + aria-hidden，键盘与读屏只读到当前主卡；左右切换按钮与圆点、触屏左右滑动均可切卡。 */
 const AUTO_MS = 4000
-const loopPer = ref(3)
-const loopIndex = ref(0)
-const animating = ref(true)
-const paused = ref(false)
+const active = ref(0)
+/** 悬停或焦点在轮播内时暂停自动播放（分两个状态，避免鼠标移出但焦点仍在卡片上时误恢复） */
+const hovering = ref(false)
+const focusWithin = ref(false)
 let autoTimer: ReturnType<typeof setInterval> | null = null
 
-const looping = computed(() => loopItems.value.length > loopPer.value)
-const loopCards = computed<CarouselItem[]>(() => {
-  const list = loopItems.value
-  return looping.value ? [...list, ...list.slice(0, loopPer.value)] : list
-})
+const looping = computed(() => loopItems.value.length > 1)
 const activeIndex = computed(() => {
   const n = loopItems.value.length
-  return n ? loopIndex.value % n : 0
+  return n ? active.value % n : 0
 })
 function loopLabel(item: CarouselItem, i: number) {
   return item.kind === 'series'
     ? `第 ${i + 1} 个：系列 ${item.series.name}`
     : `第 ${i + 1} 篇：${item.article.title}`
 }
-const trackStyle = computed(() => ({
-  '--i': loopIndex.value,
-  '--total': loopCards.value.length,
-  '--per': loopPer.value,
-}))
-
-function resetLoop() {
-  animating.value = false
-  loopIndex.value = 0
-  if (typeof requestAnimationFrame === 'undefined') return
-  requestAnimationFrame(() => requestAnimationFrame(() => { animating.value = true }))
+/** 环形相对偏移：0 主卡，-1 左侧，+1 右侧，其余超出堆叠 */
+function stackOffset(i: number) {
+  const n = loopItems.value.length
+  if (n <= 1) return 0
+  let d = (((i - active.value) % n) + n) % n
+  const half = Math.floor(n / 2)
+  if (d > half) d -= n
+  return d
 }
-function nextStep() {
-  if (!looping.value) return
-  animating.value = true
-  loopIndex.value += 1
+function stackPos(i: number) {
+  const d = stackOffset(i)
+  return d === 0 ? 'center' : d === -1 ? 'left' : d === 1 ? 'right' : 'hidden'
 }
-/** 走完一轮（index 到 n，正显示复制出来的头部）后，等过渡结束再瞬移回 0 */
-function onTrackEnd(e: TransitionEvent) {
-  if (e.target !== e.currentTarget || e.propertyName !== 'transform') return
-  if (loopIndex.value >= loopItems.value.length) resetLoop()
-}
-function goTo(i: number) {
-  if (!looping.value) return
-  animating.value = true
-  loopIndex.value = i
-}
-function syncPer() {
-  const w = window.innerWidth
-  loopPer.value = w >= 1024 ? 3 : w >= 640 ? 2 : 1
+function advance(step: number) {
+  const n = loopItems.value.length
+  if (n <= 1) return
+  active.value = (active.value + step + n) % n
 }
 function stopAuto() {
   if (autoTimer) { clearInterval(autoTimer); autoTimer = null }
@@ -482,22 +476,53 @@ function startAuto() {
   if (typeof window === 'undefined' || !looping.value) return
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   autoTimer = setInterval(() => {
-    if (paused.value || document.hidden) return
-    nextStep()
+    if (hovering.value || focusWithin.value || document.hidden) return
+    advance(1)
   }, AUTO_MS)
 }
+/** 手动切换（左右按钮 / 圆点 / 点侧边卡 / 滑动）后重新计时，避免刚切完就自动跳走 */
+function releaseControlFocus() {
+  if (typeof document === 'undefined') return
+  const el = document.activeElement
+  // 鼠标点按不保留按钮焦点（否则 focusWithin 一直为真、自动播放不恢复）；键盘操作保留焦点
+  if (el instanceof HTMLElement && el.matches('.st-loop button') && !el.matches(':focus-visible')) el.blur()
+}
+function next() {
+  if (!looping.value) return
+  releaseControlFocus()
+  advance(1)
+  startAuto()
+}
+function prev() {
+  if (!looping.value) return
+  releaseControlFocus()
+  advance(-1)
+  startAuto()
+}
+function goTo(i: number) {
+  if (!looping.value || i < 0 || i >= loopItems.value.length) return
+  releaseControlFocus()
+  active.value = i
+  startAuto()
+}
+let touchX = 0
+function onTouchStart(e: TouchEvent) {
+  touchX = e.changedTouches[0]?.clientX ?? 0
+}
+function onTouchEnd(e: TouchEvent) {
+  const dx = (e.changedTouches[0]?.clientX ?? 0) - touchX
+  if (Math.abs(dx) < 36) return
+  if (dx < 0) next()
+  else prev()
+}
 
-onMounted(() => {
-  syncPer()
-  window.addEventListener('resize', syncPer)
+onMounted(startAuto)
+onBeforeUnmount(stopAuto)
+watch(looping, startAuto)
+watch(() => loopItems.value.length, n => {
+  if (active.value >= n) active.value = 0
   startAuto()
 })
-onBeforeUnmount(() => {
-  stopAuto()
-  window.removeEventListener('resize', syncPer)
-})
-watch(looping, () => startAuto())
-watch([loopPer, () => loopItems.value.length], resetLoop)
 
 const featuredIds = computed(() => new Set(props.featured.records.map((a) => a.id)))
 const latestSource = computed<ArticleItem[]>(() => props.feed.records.filter((a) => !featuredIds.value.has(a.id)))
@@ -1002,25 +1027,65 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .95rem;
 }
-/* 精选文章轮播（只放精品）：一屏 --per 张，轨道每步左移一张（位移 = (轨道宽 + gap) / per） */
+/* 精选文章轮播（只放精品）：iOS 后台堆叠——中间 1 张主卡，左右各 1 张缩小叠在后方 */
 .st-loop {
   --gap: .95rem;
+  position: relative;
   overflow: hidden;
   margin: -.25rem calc(var(--gap) * -.5) -.75rem;
   padding: .25rem calc(var(--gap) * .5) .75rem;
 }
-.st-loop__track {
-  --per: 3;
-  display: flex;
-  gap: var(--gap);
-  transform: translateX(calc(var(--i, 0) * -1 * (100% + var(--gap)) / var(--per)));
-  will-change: transform;
-}
-.st-loop__track.is-anim { transition: transform .55s cubic-bezier(.4, 0, .2, 1); }
-.st-loop__item {
-  flex: 0 0 calc((100% - (var(--per) - 1) * var(--gap)) / var(--per));
+.st-stack { position: relative; }
+.st-stack__stage { display: grid; }
+.st-stack__item {
+  grid-area: 1 / 1;
+  justify-self: center;
+  align-self: stretch;
+  width: 60%;
   min-width: 0;
+  transform-origin: center center;
+  transition: transform .55s cubic-bezier(.4, 0, .2, 1), opacity .45s ease, filter .45s ease;
+  will-change: transform, opacity;
 }
+.st-stack__item .st-card { height: 100%; }
+.st-stack__item.is-center { z-index: 2; transform: translateX(0) scale(1); opacity: 1; filter: none; }
+.st-stack__item.is-left { z-index: 1; cursor: pointer; transform: translateX(-68%) scale(.84); opacity: .78; filter: saturate(.9); }
+.st-stack__item.is-right { z-index: 1; cursor: pointer; transform: translateX(68%) scale(.84); opacity: .78; filter: saturate(.9); }
+.st-stack__item.is-hidden { z-index: 0; pointer-events: none; transform: translateX(0) scale(.7); opacity: 0; filter: none; }
+.st-stack__hit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: transparent;
+  cursor: pointer;
+}
+.st-stack__nav {
+  position: absolute;
+  top: 50%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--st-line);
+  background: var(--st-card);
+  color: var(--st-ink);
+  box-shadow: 0 8px 20px -10px rgb(15 23 42 / .45);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: transform .18s ease, background-color .18s ease, color .18s ease, border-color .18s ease;
+}
+.st-stack__nav.is-prev { left: .5rem; }
+.st-stack__nav.is-next { right: .5rem; }
+.st-stack__nav:hover { background: hsl(var(--ph) 68% 48%); border-color: transparent; color: #fff; transform: translateY(-50%) scale(1.06); }
+.st-stack__nav:active { transform: translateY(-50%) scale(.96); }
+.st-stack__nav:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.st-stack__nav svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .st-loop__dots { display: flex; justify-content: center; gap: .38rem; margin-top: .75rem; }
 .st-loop__dot {
   width: .42rem; height: .42rem; padding: 0; border: 0; border-radius: 999px;
@@ -1532,7 +1597,7 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   .st-skel-row, .st-skel-card { animation: none; }
   .st-card, .st-btn, .st-promo, .st-card__cover img { transition: none; }
   .st-live i { animation: none; }
-  .st-loop__track.is-anim { transition: none; }
+  .st-stack__item, .st-stack__nav { transition: none; }
 }
 
 /* ============ 响应式 ============ */
@@ -1546,6 +1611,12 @@ const heatActive = computed(() => heatWeeks.value.reduce((sum, col) => sum + col
   .st-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-stats > :last-child { grid-column: 1 / -1; }
   .st-feature-grid { grid-template-columns: minmax(0, 1fr); }
+  .st-stack__item { width: 78%; }
+  .st-stack__item.is-left { transform: translateX(-46%) scale(.8); }
+  .st-stack__item.is-right { transform: translateX(46%) scale(.8); }
+  .st-stack__nav { width: 2.1rem; height: 2.1rem; }
+  .st-stack__nav.is-prev { left: .1rem; }
+  .st-stack__nav.is-next { right: .1rem; }
   .st-series-item__head { flex-wrap: wrap; }
   .st-series-toggle { margin-left: 6.15rem; }
   .st-row { flex-wrap: wrap; gap: .6rem .7rem; }
